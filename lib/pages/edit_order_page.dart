@@ -9,6 +9,8 @@ import 'package:ezbiz/DetailWidgets/customer_info_card.dart';
 import 'package:ezbiz/DetailWidgets/item_searchbar.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
 import 'package:ezbiz/helper/helper.dart';
+import 'package:ezbiz/helper/cart_formulas.dart';
+import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/models/shop_details_response.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
@@ -102,8 +104,6 @@ class _EditOrderPageState extends State<EditOrderPage>
       final payload = {
         "ord_date": widget.orderData["order"]["ord_date"],
         "ord_time": widget.orderData["order"]["ord_time"],
-        "status_flag":
-            widget.orderData["order"]["status"] == "BILLED" ? "Y" : "N",
         "customer": {
           "code": _customer["code"],
           "name": _customer["name"],
@@ -126,6 +126,10 @@ class _EditOrderPageState extends State<EditOrderPage>
                 "tax": item["item_tax"] ?? item["tax"] ?? 0,
                 "discount": item["item_disc"] ?? item["discount"] ?? 0,
                 "cess": item["item_cess"] ?? item["cess"] ?? 0,
+                "free": item["free"] ?? 0,
+                "offer": item["offer"] ?? "",
+                "item_uom": item["item_uom"] ?? "",
+                "hsn_code": item["hsn_code"] ?? "",
               };
             }).toList(),
       };
@@ -137,22 +141,53 @@ class _EditOrderPageState extends State<EditOrderPage>
       );
 
       if (response.statusCode == 200) {
-        _showSuccessSnackBar('Order updated successfully!');
+        final saved = _serverTotal(response.body);
+        _showSuccessSnackBar(
+          saved == null
+              ? 'Order updated successfully!'
+              : 'Order updated. Total ₹${saved.toStringAsFixed(2)}',
+        );
         if (!mounted) return;
         Navigator.pop(context, true);
+      } else if (response.statusCode == 401) {
+        clearAuthAndNavigateToLogin();
       } else {
-        print("Error from response ${response.body}");
-        _showErrorSnackBar(
-          'Failed to update order. Status: ${response.statusCode}',
-        );
+        // 400 (validation), 409 (already billed / being edited), 5xx:
+        // show the server's message and keep the edits on screen.
+        _showErrorSnackBar(_serverMessage(response.body) ??
+            'Could not save the order (error ${response.statusCode}). Your changes are still here.');
       }
     } catch (e) {
-      _showErrorSnackBar('Error updating order: $e');
+      _showErrorSnackBar(
+        "Can't reach the server. Check your connection and tap Save again — your changes are still here.",
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  double? _serverTotal(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      final order = decoded is Map ? decoded['order'] : null;
+      final total = order is Map ? order['trx_total'] : null;
+      return total is num ? total.toDouble() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? _serverMessage(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map) {
+        final m = decoded['message'] ?? decoded['msg'];
+        if (m is String && m.trim().isNotEmpty) return m;
+      }
+    } catch (_) {}
+    return null;
   }
 
   Map<String, dynamic> get _customer {
@@ -332,15 +367,15 @@ class _EditOrderPageState extends State<EditOrderPage>
 
   // ==================== HELPER METHODS ====================
 
+  String get _custType => (_customer['type'] ?? '').toString();
+
+  /// Rate the item dialog opens with: stored rate for order lines, cart
+  /// pricing (net rate -> rate, wholesale price2) for catalogue items.
   double _getItemRate(Map<String, dynamic> item) {
-    return _asDouble(item['item_price1']);
+    return editInitialRate(item, _custType);
   }
 
-  double _calculateTotal() {
-    return _addedItems.fold(0.0, (total, item) {
-      return total + _asDouble(item['subtotal']);
-    });
-  }
+  double _calculateTotal() => fromPaise(cartTotalPaise(_addedItems));
 
   void _filterSearchResults(String query) {
     _searchDebounce?.cancel();
@@ -383,8 +418,8 @@ class _EditOrderPageState extends State<EditOrderPage>
     final quantity = double.tryParse(controllers['qty']!.text) ?? 1.0;
 
     final netrate = rate + (rate * tax / 100);
-    final subtotalTarget = rate - (rate * discount / 100);
-    final subtotal = (subtotalTarget + (subtotalTarget * tax / 100)) * quantity;
+    final subtotal =
+        computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
 
     controllers['netrate']!.text = netrate.toStringAsFixed(2);
     controllers['subtotal']!.text = subtotal.toStringAsFixed(2);
@@ -450,8 +485,8 @@ class _EditOrderPageState extends State<EditOrderPage>
     final mrp = (item['mrp'] as num?)?.toDouble() ?? 0.0;
 
     final netrate = price + (price * tax / 100);
-    final subtotalTarget = price - (price * discount / 100);
-    final subtotal = (subtotalTarget + (subtotalTarget * tax / 100)) * qty;
+    final subtotal =
+        computeLine(qty: qty, rate: price, tax: tax, disc: discount).total;
 
     return {
       'line_no': item['line_no'],
@@ -465,10 +500,10 @@ class _EditOrderPageState extends State<EditOrderPage>
       'item_tax': tax,
       'item_disc': discount,
       'qty': qty,
-      'free': 0,
-      'offer': '',
+      'free': (item['free'] as num?)?.toDouble() ?? 0,
+      'offer': item['offer']?.toString() ?? '',
       'netrate': netrate,
-      'subtotal': double.parse(subtotal.toStringAsFixed(2)),
+      'subtotal': subtotal,
       'price': price,
       'tax': tax,
       'discount': discount,
@@ -486,8 +521,8 @@ class _EditOrderPageState extends State<EditOrderPage>
     final discount = double.tryParse(controllers['discount']!.text) ?? 0.0;
     final quantity = double.tryParse(controllers['qty']!.text) ?? 1.0;
     final netrate = rate + (rate * tax / 100);
-    final subtotalTarget = rate - (rate * discount / 100);
-    final subtotal = (subtotalTarget + (subtotalTarget * tax / 100)) * quantity;
+    final subtotal =
+        computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
 
     return {
       'item_code': item['item_code'],
@@ -503,7 +538,7 @@ class _EditOrderPageState extends State<EditOrderPage>
       'free': _asDouble(controllers['free']!.text),
       'offer': controllers['offer']!.text,
       'netrate': netrate,
-      'subtotal': double.parse(subtotal.toStringAsFixed(2)),
+      'subtotal': subtotal,
     };
   }
 
@@ -728,7 +763,7 @@ class _EditOrderPageState extends State<EditOrderPage>
           return const PageLoadingIndicator();
         }
         final item = _filteredDetails[index];
-        final rate = _getItemRate(item);
+        final rate = catalogueNetRate(item, _custType);
         final uom = (item['item_uom'] ?? '').toString();
 
         final int stock = _asInt(item['item_qty']);

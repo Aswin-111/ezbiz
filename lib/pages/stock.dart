@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ezbiz/Consts/consts.dart';
+import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/DetailWidgets/cart_item_card.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
 import 'package:ezbiz/helper/helper.dart';
@@ -393,8 +394,8 @@ class _StockPageState extends State<StockPage>
     final qty = double.tryParse(c['qty']!.text) ?? 1.0;
 
     final netrate = rate + (rate * tax / 100);
-    final subtotalTarget = rate - (rate * discount / 100);
-    final subtotal = (subtotalTarget + (subtotalTarget * tax / 100)) * qty;
+    final subtotal =
+        computeLine(qty: qty, rate: rate, tax: tax, disc: discount).total;
 
     c['netrate']!.text = netrate.toStringAsFixed(2);
     c['subtotal']!.text = subtotal.toStringAsFixed(2);
@@ -424,8 +425,8 @@ class _StockPageState extends State<StockPage>
     final qty = double.tryParse(c['qty']!.text) ?? 1.0;
 
     final netrate = rate + (rate * tax / 100);
-    final subtotalTarget = rate - (rate * discount / 100);
-    final subtotal = (subtotalTarget + (subtotalTarget * tax / 100)) * qty;
+    final subtotal =
+        computeLine(qty: qty, rate: rate, tax: tax, disc: discount).total;
 
     return {
       'item_code': item['item_code'],
@@ -441,7 +442,7 @@ class _StockPageState extends State<StockPage>
       'free': int.tryParse(c['free']!.text) ?? 0,
       'offer': c['offer']!.text,
       'netrate': netrate,
-      'subtotal': double.parse(subtotal.toStringAsFixed(2)),
+      'subtotal': subtotal,
     };
   }
 

@@ -9,6 +9,7 @@ import 'package:ezbiz/DetailWidgets/customer_info_card.dart';
 import 'package:ezbiz/DetailWidgets/item_searchbar.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
 import 'package:ezbiz/helper/helper.dart';
+import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/models/shop_details_response.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
@@ -358,11 +359,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     return p1;
   }
 
-  double _calculateTotal() {
-    return _addedItems.fold(0.0, (total, item) {
-      return total + _asDouble(item['subtotal']);
-    });
-  }
+  double _calculateTotal() => fromPaise(cartTotalPaise(_addedItems));
 
   void _filterSearchResults(String query) {
     // Immediate client-side filter over already-loaded items for instant feedback.
@@ -427,8 +424,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     final quantity = double.tryParse(controllers['qty']!.text) ?? 1.0;
 
     final netrate = rate + (rate * tax / 100);
-    final subtotalTarget = rate - (rate * discount / 100);
-    final subtotal = (subtotalTarget + (subtotalTarget * tax / 100)) * quantity;
+    final subtotal =
+        computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
 
     controllers['netrate']!.text = netrate.toStringAsFixed(2);
     controllers['subtotal']!.text = subtotal.toStringAsFixed(2);
@@ -495,8 +492,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     final discount = double.tryParse(controllers['discount']!.text) ?? 0.0;
     final quantity = double.tryParse(controllers['qty']!.text) ?? 1.0;
     final netrate = rate + (rate * tax / 100);
-    final subtotalTarget = rate - (rate * discount / 100);
-    final subtotal = (subtotalTarget + (subtotalTarget * tax / 100)) * quantity;
+    final subtotal =
+        computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
 
     return {
       'item_code': item['item_code'],
@@ -512,7 +509,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
       'free': _asDouble(controllers['free']!.text),
       'offer': controllers['offer']!.text,
       'netrate': netrate,
-      'subtotal': double.parse(subtotal.toStringAsFixed(2)),
+      'subtotal': subtotal,
     };
   }
 

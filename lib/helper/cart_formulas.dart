@@ -1,3 +1,5 @@
+import 'money.dart';
+
 // Pricing formulas used by the order screens, extracted as pure functions
 // so they can be unit-tested. Amount maths lives in money.dart.
 
@@ -23,29 +25,37 @@ double netRateToRate(double netRate, double taxPercent) {
   return netRate / (1 + (taxPercent / 100));
 }
 
-/// Rate the order cart (userdetail.dart) starts a catalogue item with:
+/// Rate the order cart (userdetail.dart) starts an item with:
 /// the 2-dp text in the rate field, parsed back.
+/// NOTE (unchanged, needs owner approval): the cart also applies this to an
+/// item that is already in the cart when it is re-opened, which removes the
+/// tax a second time. See fix_report.md "Needs owner approval".
 double cartInitialRate(Map<String, dynamic> item, String custType) {
   final tax = _toDouble(item['item_tax']);
   final rate = netRateToRate(catalogueNetRate(item, custType), tax);
   return double.parse(rate.toStringAsFixed(2));
 }
 
-/// Rate the edit screen (edit_order_page.dart) starts a catalogue item with.
-/// LEGACY (as found): treats the tax-inclusive price as the tax-exclusive
-/// rate and ignores wholesale pricing.
-double editInitialRate(Map<String, dynamic> item) {
-  return double.parse(_toDouble(item['item_price1']).toStringAsFixed(2));
+/// Rate the edit screen (edit_order_page.dart) opens the item dialog with.
+/// - an order/cart line (has 'subtotal'): its stored tax-exclusive rate;
+/// - a catalogue item: priced exactly like the order cart (net rate -> rate,
+///   wholesale price2), so adding an item while editing costs the same as
+///   adding it to a new order.
+double editInitialRate(Map<String, dynamic> item, String custType) {
+  if (item.containsKey('subtotal')) {
+    return double.parse(
+      _toDouble(item['item_price1'] ?? item['price']).toStringAsFixed(2),
+    );
+  }
+  return cartInitialRate(item, custType);
 }
 
-/// Line subtotal exactly as every screen computes it today.
-double legacyLineSubtotal({
+/// Line subtotal in rupees (2 dp), via the canonical money module.
+double lineSubtotal({
   required double rate,
   required double tax,
   required double discount,
   required double quantity,
 }) {
-  final subtotalTarget = rate - (rate * discount / 100);
-  final subtotal = (subtotalTarget + (subtotalTarget * tax / 100)) * quantity;
-  return double.parse(subtotal.toStringAsFixed(2));
+  return computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
 }

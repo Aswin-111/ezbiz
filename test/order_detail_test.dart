@@ -75,6 +75,9 @@ void main() {
     expect(_button(tester, 'order-delete').onPressed, isNotNull);
     expect(find.text('1.5%'), findsNothing);
     expect(find.text('2%'), findsNothing);
+    expect(find.text('₹1.50'), findsOneWidget);
+    expect(find.text('₹2.00'), findsOneWidget);
+    expect(find.text('₹0.00'), findsOneWidget); // missing subtotal
   });
 
   testWidgets('missing totals, items, customer and summary do not crash', (

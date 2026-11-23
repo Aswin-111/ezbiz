@@ -515,9 +515,15 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _buildSummaryCard(Map<String, dynamic> summary) {
     final totalQty = summary["total_qty"]?.toString() ?? "0";
-    final subtotal = summary["subtotal"]?.toString() ?? "0";
-    final tax = summary["tax"]?.toString() ?? "0";
-    final discount = summary["discount"]?.toString() ?? "0";
+    // Display only: always two decimals (12.3 -> 12.30, 5 -> 5.00).
+    String fixed2(Object? v) {
+      final n = num.tryParse(v?.toString() ?? '0');
+      return n == null ? v.toString() : n.toStringAsFixed(2);
+    }
+
+    final subtotal = fixed2(summary["subtotal"]);
+    final tax = fixed2(summary["tax"]);
+    final discount = fixed2(summary["discount"]);
 
     return Container(
       padding: EdgeInsets.all(18.w),

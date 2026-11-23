@@ -9,6 +9,9 @@ const baseUrl = String.fromEnvironment(
   defaultValue: 'https://ezbiz.co.in/ezbizserver',
 );
 
+/// SharedPreferences key of the unsent cart saved on a 401 (CartDraft).
+const kCartDraftKey = 'cart_draft_v1';
+
 final navigatorKey = GlobalKey<NavigatorState>();
 
 class AuthStorage {
@@ -41,5 +44,14 @@ class AuthStorage {
     await prefs.remove('user_name');
     await prefs.remove('user_type');
     await prefs.remove('login_response');
+  }
+
+  /// Explicit user logout: [clearAll] plus the unsent cart draft, so it is
+  /// never offered to the next user. The 401 path uses [clearAll] only and
+  /// keeps the draft for the same user to restore after logging back in.
+  static Future<void> logout() async {
+    await clearAll();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(kCartDraftKey);
   }
 }

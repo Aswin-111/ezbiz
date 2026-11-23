@@ -71,6 +71,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   bool _isGeneratingBill = false;
   late final ApiClient _api = widget.api ?? ApiClient.shared;
   late final OrderSubmitter _submitter = OrderSubmitter(_api);
+  ScaffoldMessengerState? _messenger;
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _retrySnackBar;
   bool _showShopDetails = false;
   bool _isItemAlreadyAdded(Map<String, dynamic> item) {
     return _addedItems.any((e) => e['item_code'] == item['item_code']);
@@ -140,8 +142,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   /// If a previous submit hit 401, offer to restore that cart for this
   /// customer. The draft is cleared after restore or decline.
   Future<void> _offerDraftRestore() async {
-    final draft = await CartDraft.load();
-    if (draft == null || draft.custCode != _custCode || !mounted) return;
+    final draft = await CartDraft.loadFor(_custCode);
+    if (draft == null || !mounted) return;
     final restore = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -184,7 +186,18 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Saved for dispose(), where looking up ancestors is not allowed.
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
+  @override
   void dispose() {
+    // The Retry SnackBar lives on the root messenger; don't leave it
+    // behind for a cart that is gone.
+    if (_retrySnackBar != null) _messenger?.hideCurrentSnackBar();
+    _retrySnackBar = null;
     detachResponsivePageSize();
     _searchController.dispose();
     _scrollController.dispose();
@@ -284,7 +297,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   }
 
   Future<void> _placeOrderAndGetPdf() async {
-    if (_isGeneratingBill) return;
+    // Retry SnackBar callbacks can fire after the page was popped.
+    if (!mounted || _isGeneratingBill) return;
     if (_addedItems.isEmpty) {
       _showErrorSnackBar('Add at least one item');
       return;
@@ -297,6 +311,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     try {
       final prefs = await SharedPreferences.getInstance();
       final userId = prefs.getString('user_id');
+      final prefsCompCode = prefs.getString('comp_code');
 
       final customer = {
         'code': _custCode,
@@ -318,6 +333,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         before401:
             (id) => CartDraft(
               custCode: _custCode,
+              compCode: prefsCompCode,
+              userId: userId,
               customer: customer,
               lines: List<Map<String, dynamic>>.from(_addedItems),
               clientOrderId: id,
@@ -332,6 +349,9 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           setState(() {
             _addedItems.clear();
           });
+          // Only now is the order done; a failure above keeps the key so a
+          // retry is idempotent.
+          _submitter.markCompleted();
           _showSuccessSnackBar('Order submitted successfully!');
           _navigateToPdfPreview(file);
         case OrderSubmitStatus.retryable:
@@ -356,7 +376,10 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   }
 
   void _showRetrySnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    // Make the Retry SnackBar the current one so dispose can hide it.
+    messenger.clearSnackBars();
+    final controller = messenger.showSnackBar(
       SnackBar(
         content: Text(message),
         backgroundColor: Colors.red.shade400,
@@ -365,10 +388,16 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         action: SnackBarAction(
           label: 'Retry',
           textColor: Colors.white,
-          onPressed: _placeOrderAndGetPdf,
+          onPressed: () {
+            if (mounted) _placeOrderAndGetPdf();
+          },
         ),
       ),
     );
+    _retrySnackBar = controller;
+    controller.closed.whenComplete(() {
+      if (identical(_retrySnackBar, controller)) _retrySnackBar = null;
+    });
   }
 
   // ==================== HELPER METHODS ====================

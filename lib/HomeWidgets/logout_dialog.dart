@@ -86,7 +86,7 @@ Future<void> showLogoutConfirmationDialog(BuildContext context) async {
                   onPressed: () async {
                     Navigator.of(context).pop();
                     // No backend session to revoke — purely local logout.
-                    await AuthStorage.clearAll();
+                    await AuthStorage.logout();
                     navigatorKey.currentState?.pushAndRemoveUntil(
                       MaterialPageRoute(
                           builder: (_) => const SignUpScreen()),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/helper/device_id.dart';
 import 'package:ezbiz/services/api_client.dart';
 import 'package:http/http.dart' as http;
@@ -35,7 +36,10 @@ class OrderSubmitResult {
 /// Sends POST /orders with an idempotency key (`client_order_id`).
 ///
 /// The key is created once per cart submit, reused on every retry, and
-/// reset only after success or when the cart changes ([cartChanged]).
+/// reset only when the page confirms the order is done ([markCompleted],
+/// after the PDF was saved and the cart cleared) or when the cart changes
+/// ([cartChanged]). Keeping it after a 2xx means a retry after a local
+/// failure (e.g. saving the PDF) stays idempotent.
 class OrderSubmitter {
   OrderSubmitter(this.api);
 
@@ -54,6 +58,9 @@ class OrderSubmitter {
 
   void cartChanged() => _clientOrderId = null;
 
+  /// Call after the PDF was saved and the cart cleared.
+  void markCompleted() => _clientOrderId = null;
+
   Future<OrderSubmitResult> submit(
     Map<String, dynamic> body, {
     Future<void> Function(String clientOrderId)? before401,
@@ -69,7 +76,6 @@ class OrderSubmitter {
       );
       final code = response.statusCode;
       if (code == 200 || code == 201) {
-        _clientOrderId = null;
         return OrderSubmitResult(OrderSubmitStatus.success, response: response);
       }
       if (code == 401) {
@@ -98,17 +104,21 @@ class OrderSubmitter {
 }
 
 /// Unsent cart saved when a submit hits 401, restored on the next visit to
-/// the same customer's page.
+/// the same customer's page by the same user of the same company.
 class CartDraft {
-  static const key = 'cart_draft_v1';
+  static const key = kCartDraftKey;
 
   final String custCode;
+  final String? compCode;
+  final String? userId;
   final Map<String, dynamic> customer;
   final List<Map<String, dynamic>> lines;
   final String? clientOrderId;
 
   const CartDraft({
     required this.custCode,
+    this.compCode,
+    this.userId,
     required this.customer,
     required this.lines,
     this.clientOrderId,
@@ -116,6 +126,8 @@ class CartDraft {
 
   Map<String, dynamic> toJson() => {
     'cust_code': custCode,
+    'comp_code': compCode,
+    'user_id': userId,
     'customer': customer,
     'lines': lines,
     'client_order_id': clientOrderId,
@@ -127,6 +139,8 @@ class CartDraft {
     if (lines is! List) return null;
     return CartDraft(
       custCode: (json['cust_code'] ?? '').toString(),
+      compCode: json['comp_code']?.toString(),
+      userId: json['user_id']?.toString(),
       customer: Map<String, dynamic>.from(json['customer'] as Map? ?? {}),
       lines: [for (final l in lines) Map<String, dynamic>.from(l as Map)],
       clientOrderId: json['client_order_id']?.toString(),
@@ -147,6 +161,24 @@ class CartDraft {
     } catch (_) {
       return null;
     }
+  }
+
+  /// The saved draft, only if it belongs to [custCode] AND the logged-in
+  /// comp_code AND user_id (from SharedPreferences). Anything else is not
+  /// offered, so a draft never leaks to another company or user.
+  static Future<CartDraft?> loadFor(String custCode) async {
+    final draft = await load();
+    if (draft == null) return null;
+    final prefs = await SharedPreferences.getInstance();
+    final compCode = prefs.getString('comp_code');
+    final userId = prefs.getString('user_id');
+    bool same(String? a, String? b) => a != null && a.isNotEmpty && a == b;
+    if (!same(draft.custCode, custCode) ||
+        !same(draft.compCode, compCode) ||
+        !same(draft.userId, userId)) {
+      return null;
+    }
+    return draft;
   }
 
   static Future<void> clear() async {

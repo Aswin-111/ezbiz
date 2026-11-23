@@ -179,7 +179,9 @@ void main() {
           ).hasMatch(ids[0]),
           isTrue,
         );
-        expect(s.clientOrderId, isNull); // reset after success
+        expect(s.clientOrderId, ids[0]); // kept until markCompleted()
+        s.markCompleted();
+        expect(s.clientOrderId, isNull);
       }
     });
 

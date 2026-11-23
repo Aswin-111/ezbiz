@@ -20,6 +20,17 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const kEditSaveNetworkError =
+    "Can't reach the server. Check your connection and tap Save again — your changes are still here.";
+const kEditSaveGenericError =
+    'Something went wrong saving the order — your changes are still here.';
+
+/// Only a timeout / network failure is reported as a connectivity problem;
+/// anything else (e.g. a bug building the payload) gets a generic message.
+@visibleForTesting
+String editSaveErrorMessage(Object error) =>
+    error is ApiException ? kEditSaveNetworkError : kEditSaveGenericError;
+
 class EditOrderPage extends StatefulWidget {
   final int ordNo;
   final Map<String, dynamic> orderData;
@@ -156,10 +167,11 @@ class _EditOrderPageState extends State<EditOrderPage>
         _showErrorSnackBar(_serverMessage(response.body) ??
             'Could not save the order (error ${response.statusCode}). Your changes are still here.');
       }
-    } catch (e) {
-      _showErrorSnackBar(
-        "Can't reach the server. Check your connection and tap Save again — your changes are still here.",
-      );
+    } catch (e, st) {
+      if (kDebugMode && e is! ApiException) {
+        debugPrint('EditOrderPage save failed: $e $st');
+      }
+      _showErrorSnackBar(editSaveErrorMessage(e));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

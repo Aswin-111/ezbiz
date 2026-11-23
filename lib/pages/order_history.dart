@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:ezbiz/pages/order_detail.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:http/http.dart' as http;
@@ -214,7 +215,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
 
       if (res.statusCode == 200) {
         final Map<String, dynamic> jsonData = jsonDecode(res.body);
-        print("Data from orders ${jsonData}");
+        if (kDebugMode) print("Data from orders ${jsonData}");
         final pagination =
             (jsonData["pagination"] as Map?)?.cast<String, dynamic>() ?? {};
         final subtotal =

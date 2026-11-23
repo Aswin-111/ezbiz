@@ -72,7 +72,6 @@
 
 
 import 'package:ezbiz/pages/home.dart';
-import 'package:ezbiz/testpages/testpage.dart';
 import 'package:flutter/material.dart';
 
 class WelcomePage extends StatefulWidget {
@@ -149,13 +148,6 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (context) => UserDataPage()),
-    );
-  }
-
-  void _onTestPressed(BuildContext context) {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => TestUserDataPage()),
     );
   }
 

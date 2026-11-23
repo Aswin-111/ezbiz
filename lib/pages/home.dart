@@ -6,6 +6,7 @@ import 'package:ezbiz/HomeWidgets/user_header.dart';
 import 'package:ezbiz/HomeWidgets/customer_list.dart';
 import 'package:ezbiz/HomeWidgets/app_drawer.dart';
 import 'package:ezbiz/HomeWidgets/logout_dialog.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:http/http.dart' as http;
@@ -148,7 +149,7 @@ class _UserDataPageState extends State<UserDataPage>
         '$baseUrl/allcust',
       ).replace(queryParameters: queryParams);
 
-      print("Fetching: $uri");
+      if (kDebugMode) print("Fetching: $uri");
 
       final response = await http.get(uri, headers: headers);
 
@@ -208,7 +209,7 @@ class _UserDataPageState extends State<UserDataPage>
         throw Exception("Failed to load data: ${response.statusCode}");
       }
     } catch (e) {
-      print("Error fetching page $page: $e");
+      if (kDebugMode) print("Error fetching page $page: $e");
     } finally {
       if (mounted) setState(() => _isPageLoading = false);
     }

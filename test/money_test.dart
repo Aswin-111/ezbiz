@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 // Same constant as backend/tests/unit/money.test.js.
 const vectorsSha256 =
-    'aa0ce016b102f0d86b60963a2efcf9f7ffc214c429f799d09b9eaf2fece69e06';
+    'e66a4c2f06925e9a237ff8b23875c1963faa901784adc673b5306d244fed5dd2';
 
 // The original cart expression (userdetail.dart): the billing reference.
 int cartPaise(double rate, double tax, double disc, double qty) {

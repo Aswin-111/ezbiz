@@ -27,9 +27,8 @@ double netRateToRate(double netRate, double taxPercent) {
 
 /// Rate the order cart (userdetail.dart) starts an item with:
 /// the 2-dp text in the rate field, parsed back.
-/// NOTE (unchanged, needs owner approval): the cart also applies this to an
-/// item that is already in the cart when it is re-opened, which removes the
-/// tax a second time. See fix_report.md "Needs owner approval".
+/// For an item already in the cart use [cartDialogTexts], which keeps the
+/// saved rate (re-opening must not remove tax a second time).
 double cartInitialRate(Map<String, dynamic> item, String custType) {
   final tax = _toDouble(item['item_tax']);
   final rate = netRateToRate(catalogueNetRate(item, custType), tax);
@@ -58,4 +57,68 @@ double lineSubtotal({
   required double quantity,
 }) {
   return computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
+}
+
+int _toInt(dynamic value) {
+  if (value == null) return 0;
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  final text = value.toString().trim();
+  return int.tryParse(text) ?? double.tryParse(text)?.toInt() ?? 0;
+}
+
+/// Initial text of every field in the order cart's item dialog
+/// (userdetail.dart). `item` is a catalogue item (first add) or a line that
+/// is already in the cart (re-open).
+Map<String, String> cartDialogTexts(Map<String, dynamic> item, String custType) {
+  final tax = _toDouble(item['item_tax']);
+  final double rate;
+  final double netrate;
+  if (item.containsKey('subtotal')) {
+    // Already in the cart: its rate is tax-EXCLUSIVE already. Re-open with
+    // exactly what was saved (owner-approved fix: never remove tax twice).
+    rate = _toDouble(item['item_price1']);
+    netrate = item['netrate'] != null
+        ? _toDouble(item['netrate'])
+        : rate + (rate * tax / 100);
+  } else {
+    netrate = catalogueNetRate(item, custType);
+    rate = netRateToRate(netrate, tax);
+  }
+  return {
+    'stock': _toInt(item['item_qty']).toString(),
+    'mrp': _toDouble(item['item_mrp']).toStringAsFixed(2),
+    'tax': tax.toStringAsFixed(2),
+    'rate': rate.toStringAsFixed(2),
+    'netrate': netrate.toStringAsFixed(2),
+    'qty': item['qty'] != null ? _toDouble(item['qty']).toString() : '1',
+    'free': item['free'] != null ? _toDouble(item['free']).toString() : '',
+    'discount': _toDouble(item['discount'] ?? item['item_disc']).toStringAsFixed(2),
+    'offer': item['offer']?.toString() ?? '',
+    'subtotal': item['subtotal'] != null ? _toDouble(item['subtotal']).toStringAsFixed(2) : '',
+  };
+}
+
+/// The cart line the item dialog saves (userdetail.dart _collectUpdatedItem).
+Map<String, dynamic> collectCartLine(Map<String, dynamic> item, Map<String, String> texts) {
+  final rate = double.tryParse(texts['rate'] ?? '') ?? 0.0;
+  final tax = double.tryParse(texts['tax'] ?? '') ?? 0.0;
+  final discount = double.tryParse(texts['discount'] ?? '') ?? 0.0;
+  final quantity = double.tryParse(texts['qty'] ?? '') ?? 1.0;
+  return {
+    'item_code': item['item_code'],
+    'item_name': item['item_name'],
+    'item_uom': item['item_uom'],
+    'hsn_code': item['hsn_code'],
+    'item_qty': _toInt(texts['stock']),
+    'item_price1': rate,
+    'item_mrp': _toDouble(texts['mrp']),
+    'item_tax': tax,
+    'item_disc': discount,
+    'qty': double.tryParse((texts['qty'] ?? '').trim()) ?? 1.0,
+    'free': _toDouble(texts['free']),
+    'offer': texts['offer'] ?? '',
+    'netrate': rate + (rate * tax / 100),
+    'subtotal': computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total,
+  };
 }

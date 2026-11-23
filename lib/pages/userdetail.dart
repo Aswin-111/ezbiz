@@ -8,6 +8,7 @@ import 'package:ezbiz/DetailWidgets/checkout_bar.dart';
 import 'package:ezbiz/DetailWidgets/customer_info_card.dart';
 import 'package:ezbiz/DetailWidgets/item_searchbar.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
+import 'package:ezbiz/helper/cart_formulas.dart';
 import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/models/shop_details_response.dart';
@@ -513,69 +514,23 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   Map<String, TextEditingController> _createControllers(
     Map<String, dynamic> item,
   ) {
-    final tax = _asDouble(item['item_tax']);
-    final netrate = _getItemNetRate(item);
-    final rate = _netRateToRate(netrate, tax);
-
-    return {
-      'stock': TextEditingController(text: _asInt(item['item_qty']).toString()),
-      'mrp': TextEditingController(
-        text: _asDouble(item['item_mrp']).toStringAsFixed(2),
-      ),
-      'tax': TextEditingController(
-        text: _asDouble(item['item_tax']).toStringAsFixed(2),
-      ),
-      'rate': TextEditingController(text: rate.toStringAsFixed(2)),
-      'netrate': TextEditingController(text: netrate.toStringAsFixed(2)),
-      'qty': TextEditingController(
-        text: item['qty'] != null ? _asDouble(item['qty']).toString() : '1',
-      ),
-      'free': TextEditingController(
-        text: item['free'] != null ? _asDouble(item['free']).toString() : '',
-      ),
-      'discount': TextEditingController(
-        text: _asDouble(
-          item['discount'] ?? item['item_disc'],
-        ).toStringAsFixed(2),
-      ),
-      'offer': TextEditingController(text: item['offer']?.toString() ?? ''),
-      'subtotal': TextEditingController(
-        text:
-            item['subtotal'] != null
-                ? _asDouble(item['subtotal']).toStringAsFixed(2)
-                : '',
-      ),
-    };
+    // Pure logic in cart_formulas.dart (unit-tested). A line already in the
+    // cart re-opens with its saved rate; a catalogue item is priced from the
+    // tax-inclusive price list.
+    final texts = cartDialogTexts(item, widget.custType);
+    return texts.map(
+      (key, value) => MapEntry(key, TextEditingController(text: value)),
+    );
   }
 
   Map<String, dynamic> _collectUpdatedItem(
     Map<String, dynamic> item,
     Map<String, TextEditingController> controllers,
   ) {
-    final rate = double.tryParse(controllers['rate']!.text) ?? 0.0;
-    final tax = double.tryParse(controllers['tax']!.text) ?? 0.0;
-    final discount = double.tryParse(controllers['discount']!.text) ?? 0.0;
-    final quantity = double.tryParse(controllers['qty']!.text) ?? 1.0;
-    final netrate = rate + (rate * tax / 100);
-    final subtotal =
-        computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
-
-    return {
-      'item_code': item['item_code'],
-      'item_name': item['item_name'],
-      'item_uom': item['item_uom'],
-      'hsn_code': item['hsn_code'],
-      'item_qty': _asInt(controllers['stock']!.text),
-      'item_price1': rate,
-      'item_mrp': _asDouble(controllers['mrp']!.text),
-      'item_tax': tax,
-      'item_disc': discount,
-      'qty': _asDouble(controllers['qty']!.text, fallback: 1.0),
-      'free': _asDouble(controllers['free']!.text),
-      'offer': controllers['offer']!.text,
-      'netrate': netrate,
-      'subtotal': subtotal,
-    };
+    return collectCartLine(
+      item,
+      controllers.map((key, c) => MapEntry(key, c.text)),
+    );
   }
 
   // ==================== SNACKBAR METHODS ====================

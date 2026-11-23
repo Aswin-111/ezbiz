@@ -437,11 +437,6 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     );
   }
 
-  double _netRateToRate(double netRate, double taxPercent) {
-    if (taxPercent <= 0) return netRate;
-    return netRate / (1 + (taxPercent / 100));
-  }
-
   double _getItemNetRate(Map<String, dynamic> item) {
     final p1 = _asDouble(item['item_price1']);
     final p2 = _asDouble(item['item_price2']);

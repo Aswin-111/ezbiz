@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/helper/device_id.dart';
 import 'package:ezbiz/pages/welcome.dart';
+import 'package:ezbiz/services/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -548,9 +549,8 @@ class _SignUpScreenState extends State<SignUpScreen>
       final userPassword = password.text;
       final deviceId = await DeviceId.get();
 
-      final http.Response response = await createPost(
-        '$baseUrl/login',
-        headers: {"Content-Type": "application/json"},
+      final http.Response response = await ApiClient.shared.postPublic(
+        '/login',
         body: jsonEncode({
           "user_name": userName,
           "user_password": userPassword,
@@ -578,7 +578,6 @@ class _SignUpScreenState extends State<SignUpScreen>
         await prefs.setString('user_id', user['user_id']?.toString() ?? '');
         await prefs.setString('user_name', user['user_name']?.toString() ?? '');
         await prefs.setString('user_type', user['user_type']?.toString() ?? '');
-        await prefs.setString('login_response', jsonEncode(data));
 
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -599,13 +598,26 @@ class _SignUpScreenState extends State<SignUpScreen>
 
         await _showNotApprovedDialog(message: serverMessage, deviceId: id);
       } else {
+        final code = response.statusCode;
+        final String text;
+        if (code == 401) {
+          text = 'Username or password incorrect';
+        } else if (code == 429) {
+          text = ApiClient.messageOf(response) ??
+              'Too many attempts. Please wait and try again.';
+        } else if (code >= 500) {
+          text = kCantReachServer;
+        } else {
+          text = ApiClient.messageOf(response) ??
+              'Username or password incorrect';
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
               children: [
                 Icon(Icons.error_outline, color: Colors.white),
                 SizedBox(width: 12),
-                Text('Username or password incorrect'),
+                Expanded(child: Text(text)),
               ],
             ),
             backgroundColor: Color(0xFFFF6B9D),
@@ -626,7 +638,9 @@ class _SignUpScreenState extends State<SignUpScreen>
             children: [
               Icon(Icons.error_outline, color: Colors.white),
               SizedBox(width: 12),
-              Expanded(child: Text('Error: $e')),
+              Expanded(
+                child: Text(e is ApiException ? kCantReachServer : 'Error: $e'),
+              ),
             ],
           ),
           backgroundColor: Color(0xFFFF6B9D),

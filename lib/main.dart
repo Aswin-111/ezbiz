@@ -12,8 +12,13 @@ void main() async {
   // Check for existing comp_code
   SharedPreferences prefs = await SharedPreferences.getInstance();
   String? compCode = prefs.getString('comp_code');
+  String? token = prefs.getString('auth_token');
 
-  Widget initialRoute = (compCode != null && compCode.isNotEmpty)
+  // Both a session token and a company are needed to skip login.
+  Widget initialRoute = (compCode != null &&
+          compCode.isNotEmpty &&
+          token != null &&
+          token.isNotEmpty)
       ? WelcomePage()
       : SignUpScreen(); // Use your Login screen's class name
 

@@ -1,16 +1,19 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
+import 'package:ezbiz/services/api_client.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
-import 'package:ezbiz/helper/helper.dart';
-import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/pages/edit_order_page.dart';
 
 class OrderDetailPage extends StatefulWidget {
   final int ordNo;
 
-  const OrderDetailPage({Key? key, required this.ordNo}) : super(key: key);
+  /// Optional for tests; defaults to [ApiClient.shared].
+  final ApiClient? api;
+
+  const OrderDetailPage({Key? key, required this.ordNo, this.api})
+    : super(key: key);
 
   @override
   State<OrderDetailPage> createState() => _OrderDetailPageState();
@@ -23,6 +26,12 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   bool _isEditMode = false;
   bool _isSaving = false;
   List<Map<String, dynamic>> _editableItems = [];
+  late final ApiClient _api = widget.api ?? ApiClient.shared;
+
+  /// Billed orders are owned by the billing software: no edit/delete.
+  bool get _isBilled =>
+      (_orderData?["order"]?["status"] ?? "").toString().toUpperCase() ==
+      "BILLED";
   @override
   void initState() {
     super.initState();
@@ -49,14 +58,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     try {
       setState(() => _isSaving = true);
 
-      final headers = await authHeaders();
 
-      final customer = _orderData!["order"]["customer"];
+      final customer = _orderData!["order"]?["customer"];
 
       final payload = {
-        "ord_date": _orderData!["order"]["ord_date"],
-        "ord_time": _orderData!["order"]["ord_time"],
-        "status_flag": _orderData!["order"]["status"] == "BILLED" ? "Y" : "N",
+        "ord_date": _orderData!["order"]?["ord_date"],
+        "ord_time": _orderData!["order"]?["ord_time"],
+        "status_flag": _orderData!["order"]?["status"] == "BILLED" ? "Y" : "N",
         "customer": {
           "code": customer["code"],
           "name": customer["name"],
@@ -79,11 +87,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             }).toList(),
       };
 
-      final response = await http.put(
-        Uri.parse("$baseUrl/orders/${widget.ordNo}"),
-        headers: headers,
-        body: jsonEncode(payload),
-      );
+      final response = await _api.put("/orders/${widget.ordNo}", body: payload);
 
       if (response.statusCode == 200) {
         if (!mounted) return;
@@ -102,12 +106,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Future<void> _deleteOrder() async {
     try {
-      final headers = await authHeaders();
-
-      final response = await http.delete(
-        Uri.parse("$baseUrl/orders/${widget.ordNo}"),
-        headers: headers,
-      );
+      final response = await _api.delete("/orders/${widget.ordNo}");
 
       if (response.statusCode == 200) {
         if (!mounted) return;
@@ -115,13 +114,18 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           "deleted": true,
           "message": "Order deleted successfully",
         });
+      } else if (response.statusCode == 401) {
+        return; // ApiClient sends to login
       } else {
-        print("error when deleting : ${response.body}");
-
-        _showTopSnack("Failed to delete order");
+        if (kDebugMode) debugPrint("error when deleting : ${response.body}");
+        _showTopSnack(
+          ApiClient.messageOf(response) ?? "Failed to delete order",
+        );
       }
+    } on ApiException {
+      _showTopSnack(kCantReachServer);
     } catch (e) {
-      print("error when deleting : ${e}");
+      if (kDebugMode) debugPrint("error when deleting : $e");
       _showTopSnack("Error: $e");
     }
   }
@@ -218,30 +222,35 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         _errorMessage = null;
       });
 
-      final headers = await authHeaders();
-      final uri = Uri.parse("$baseUrl/orders/${widget.ordNo}");
-
-      final response = await http.get(uri, headers: headers);
+      final response = await _api.get("/orders/${widget.ordNo}");
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         setState(() {
           _orderData = data;
           _editableItems = List<Map<String, dynamic>>.from(
-            (data["items"] as List).map((e) => Map<String, dynamic>.from(e)),
+            ((data["items"] as List?) ?? const []).map(
+              (e) => Map<String, dynamic>.from(e as Map),
+            ),
           );
           _isLoading = false;
         });
       } else if (response.statusCode == 401) {
-        clearAuthAndNavigateToLogin();
-        return;
+        return; // ApiClient sends to login
       } else {
         setState(() {
           _errorMessage = "Failed to load order details";
           _isLoading = false;
         });
       }
+    } on ApiException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = kCantReachServer;
+        _isLoading = false;
+      });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = "Error: $e";
         _isLoading = false;
@@ -541,8 +550,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           SizedBox(height: 16.h),
           _summaryRow("Total Items", totalQty),
           _summaryRow("Subtotal", "₹$subtotal"),
-          _summaryRow("Tax", "$tax%"),
-          _summaryRow("Discount", "$discount%"),
+          // Rupee amounts from computed_summary, not percentages.
+          _summaryRow("Tax", "₹$tax"),
+          _summaryRow("Discount", "₹$discount"),
         ],
       ),
     );
@@ -599,7 +609,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           actions: [
             if (!_isLoading)
               IconButton(
-                onPressed: () async {
+                key: const Key('order-edit'),
+                tooltip: _isBilled ? "Already billed" : "Edit",
+                onPressed: _isBilled ? null : () async {
                   if (_orderData == null) return;
 
                   final updated = await Navigator.push(
@@ -617,12 +629,20 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     _fetchOrderDetails();
                   }
                 },
-                icon: const Icon(Icons.edit_outlined, color: Color(0xFF6C63FF)),
+                icon: Icon(
+                  Icons.edit_outlined,
+                  color: _isBilled ? Colors.grey : const Color(0xFF6C63FF),
+                ),
               ),
             if (!_isLoading)
               IconButton(
-                onPressed: _confirmDeleteOrder,
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                key: const Key('order-delete'),
+                tooltip: _isBilled ? "Already billed" : "Delete",
+                onPressed: _isBilled ? null : _confirmDeleteOrder,
+                icon: Icon(
+                  Icons.delete_outline,
+                  color: _isBilled ? Colors.grey : Colors.red,
+                ),
               ),
             if (!_isLoading)
               IconButton(
@@ -652,16 +672,16 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                           children: [
                             _buildInfoRow(
                               "Order Number",
-                              _orderData!["order"]["ord_no"].toString(),
+                              (_orderData!["order"]?["ord_no"] ?? "").toString(),
                               isBold: true,
                             ),
                             _buildInfoRow(
                               "Date",
-                              _orderData!["order"]["ord_date"].toString(),
+                              (_orderData!["order"]?["ord_date"] ?? "").toString(),
                             ),
                             _buildInfoRow(
                               "Time",
-                              _orderData!["order"]["ord_time"].toString(),
+                              (_orderData!["order"]?["ord_time"] ?? "").toString(),
                             ),
                             Padding(
                               padding: EdgeInsets.only(top: 4.h),
@@ -684,19 +704,19 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: _statusColor(
-                                        _orderData!["order"]["status"]
+                                        (_orderData!["order"]?["status"] ?? "")
                                             .toString(),
                                       ).withOpacity(0.1),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Text(
                                       _statusText(
-                                        _orderData!["order"]["status"]
+                                        (_orderData!["order"]?["status"] ?? "")
                                             .toString(),
                                       ),
                                       style: TextStyle(
                                         color: _statusColor(
-                                          _orderData!["order"]["status"]
+                                          (_orderData!["order"]?["status"] ?? "")
                                               .toString(),
                                         ),
                                         fontWeight: FontWeight.bold,
@@ -715,32 +735,32 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                           children: [
                             _buildInfoRow(
                               "Name",
-                              _orderData!["order"]["customer"]["name"]
+                              _orderData!["order"]?["customer"]?["name"]
                                       ?.toString() ??
                                   "-",
                               isBold: true,
                             ),
                             _buildInfoRow(
                               "Code",
-                              _orderData!["order"]["customer"]["code"]
+                              _orderData!["order"]?["customer"]?["code"]
                                       ?.toString() ??
                                   "-",
                             ),
                             _buildInfoRow(
                               "Phone",
-                              _orderData!["order"]["customer"]["phone"]
+                              _orderData!["order"]?["customer"]?["phone"]
                                       ?.toString() ??
                                   "-",
                             ),
                             _buildInfoRow(
                               "Address",
-                              _orderData!["order"]["customer"]["address"]
+                              _orderData!["order"]?["customer"]?["address"]
                                       ?.toString() ??
                                   "-",
                             ),
                             _buildInfoRow(
                               "Area",
-                              _orderData!["order"]["customer"]["area"]
+                              _orderData!["order"]?["customer"]?["area"]
                                       ?.toString() ??
                                   "-",
                             ),
@@ -752,12 +772,12 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                           children: [
                             _buildInfoRow(
                               "Total Amount",
-                              "₹${_orderData!["order"]["totals"]["trx_total"]}",
+                              "₹${_orderData!["order"]?["totals"]?["trx_total"] ?? "-"}",
                               isBold: true,
                             ),
                             _buildInfoRow(
                               "Net Amount",
-                              "₹${_orderData!["order"]["totals"]["trx_netamount"]}",
+                              "₹${_orderData!["order"]?["totals"]?["trx_netamount"] ?? "-"}",
                               isBold: true,
                             ),
                           ],
@@ -808,7 +828,12 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                         ],
 
                         SizedBox(height: 8.h),
-                        _buildSummaryCard(_orderData!["computed_summary"]),
+                        _buildSummaryCard(
+                          Map<String, dynamic>.from(
+                            (_orderData!["computed_summary"] as Map?) ??
+                                const {},
+                          ),
+                        ),
                         SizedBox(height: 20.h),
                       ],
                     ),

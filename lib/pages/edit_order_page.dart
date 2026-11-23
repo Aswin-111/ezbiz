@@ -2,22 +2,21 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/DetailWidgets/cart_item_card.dart';
 import 'package:ezbiz/DetailWidgets/checkout_bar.dart';
 import 'package:ezbiz/DetailWidgets/customer_info_card.dart';
 import 'package:ezbiz/DetailWidgets/item_searchbar.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
-import 'package:ezbiz/helper/helper.dart';
 import 'package:ezbiz/helper/cart_formulas.dart';
 import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/models/shop_details_response.dart';
+import 'package:ezbiz/services/api_client.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,10 +24,14 @@ class EditOrderPage extends StatefulWidget {
   final int ordNo;
   final Map<String, dynamic> orderData;
 
+  /// Optional for tests; defaults to [ApiClient.shared].
+  final ApiClient? api;
+
   const EditOrderPage({
     super.key,
     required this.ordNo,
     required this.orderData,
+    this.api,
   });
 
   @override
@@ -37,6 +40,8 @@ class EditOrderPage extends StatefulWidget {
 
 class _EditOrderPageState extends State<EditOrderPage>
     with WidgetsBindingObserver, ResponsivePageSizeMixin<EditOrderPage> {
+  late final ApiClient _api = widget.api ?? ApiClient.shared;
+
   @override
   double get pageCardHeight => 104;
   @override
@@ -99,8 +104,6 @@ class _EditOrderPageState extends State<EditOrderPage>
     setState(() => _isLoading = true);
 
     try {
-      final headers = await authHeaders();
-
       final payload = {
         "ord_date": widget.orderData["order"]["ord_date"],
         "ord_time": widget.orderData["order"]["ord_time"],
@@ -134,11 +137,7 @@ class _EditOrderPageState extends State<EditOrderPage>
             }).toList(),
       };
 
-      final response = await http.put(
-        Uri.parse('$baseUrl/orders/${widget.ordNo}'),
-        headers: headers,
-        body: jsonEncode(payload),
-      );
+      final response = await _api.put('/orders/${widget.ordNo}', body: payload);
 
       if (response.statusCode == 200) {
         final saved = _serverTotal(response.body);
@@ -150,7 +149,7 @@ class _EditOrderPageState extends State<EditOrderPage>
         if (!mounted) return;
         Navigator.pop(context, true);
       } else if (response.statusCode == 401) {
-        clearAuthAndNavigateToLogin();
+        // ApiClient already cleared auth and is navigating to login.
       } else {
         // 400 (validation), 409 (already billed / being edited), 5xx:
         // show the server's message and keep the edits on screen.
@@ -261,7 +260,9 @@ class _EditOrderPageState extends State<EditOrderPage>
       _fetchPage(page: 1);
     });
 
-    debugPrint("EDIT ORDER DATA: ${jsonEncode(widget.orderData)}");
+    if (kDebugMode) {
+      debugPrint("EDIT ORDER DATA: ${jsonEncode(widget.orderData)}");
+    }
   }
 
   @override
@@ -294,7 +295,6 @@ class _EditOrderPageState extends State<EditOrderPage>
     try {
       final prefs = await SharedPreferences.getInstance();
       final compCode = prefs.getString('comp_code') ?? '';
-      final headers = await authHeaders();
 
       final body = <String, dynamic>{
         'comp_code': compCode,
@@ -304,16 +304,9 @@ class _EditOrderPageState extends State<EditOrderPage>
       final searchTerm = _searchController.text.trim();
       if (searchTerm.isNotEmpty) body['search'] = searchTerm;
 
-      final response = await http.post(
-        Uri.parse('$baseUrl/shopdetails'),
-        headers: headers,
-        body: jsonEncode(body),
-      );
+      final response = await _api.post('/shopdetails', body: body);
 
-      if (response.statusCode == 401) {
-        clearAuthAndNavigateToLogin();
-        return;
-      }
+      if (response.statusCode == 401) return; // ApiClient sends to login
 
       if (response.statusCode != 200) {
         _showErrorSnackBar(

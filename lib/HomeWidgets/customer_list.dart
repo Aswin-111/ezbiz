@@ -63,7 +63,7 @@ class CustomerList extends StatelessWidget {
                     builder: (context) => UserDetailsPage(
                       userData: user,
                       compCode: compCode,
-                      custType: user['cust_type'],
+                      custType: (user['cust_type'] ?? '').toString(),
                     ),
                   ),
                 );

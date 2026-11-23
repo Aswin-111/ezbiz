@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // const baseUrl = 'https://txxp36hr-8080.inc1.devtunnels.ms';
-const baseUrl = 'https://ezbiz.co.in/ezbizserver'; // production url
+/// Override with `--dart-define=API_BASE_URL=...` for local/dev builds.
+/// Release builds without the define keep using production.
+const baseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'https://ezbiz.co.in/ezbizserver',
+);
 
 final navigatorKey = GlobalKey<NavigatorState>();
 

@@ -4,7 +4,8 @@ import 'package:intl/intl.dart';
 
 class CheckoutBar extends StatelessWidget {
   final double total;
-  final VoidCallback onPressed;
+  /// Null disables the button (e.g. while an order is being sent).
+  final VoidCallback? onPressed;
   final String title;
 
   const CheckoutBar({

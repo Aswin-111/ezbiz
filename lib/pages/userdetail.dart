@@ -8,18 +8,19 @@ import 'package:ezbiz/DetailWidgets/checkout_bar.dart';
 import 'package:ezbiz/DetailWidgets/customer_info_card.dart';
 import 'package:ezbiz/DetailWidgets/item_searchbar.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
-import 'package:ezbiz/helper/helper.dart';
 import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/models/shop_details_response.dart';
+import 'package:ezbiz/services/api_client.dart';
+import 'package:ezbiz/services/order_submitter.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/pages/order_pdf.dart';
 import 'package:intl/intl.dart';
 
@@ -28,11 +29,15 @@ class UserDetailsPage extends StatefulWidget {
   final String compCode;
   final String custType;
 
+  /// Optional for tests; defaults to [ApiClient.shared].
+  final ApiClient? api;
+
   const UserDetailsPage({
     super.key,
     required this.userData,
     required this.compCode,
     required this.custType,
+    this.api,
   });
 
   @override
@@ -63,6 +68,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
   bool _isFetchingItems = true;
   bool _isGeneratingBill = false;
+  late final ApiClient _api = widget.api ?? ApiClient.shared;
+  late final OrderSubmitter _submitter = OrderSubmitter(_api);
   bool _showShopDetails = false;
   bool _isItemAlreadyAdded(Map<String, dynamic> item) {
     return _addedItems.any((e) => e['item_code'] == item['item_code']);
@@ -123,7 +130,49 @@ class _UserDetailsPageState extends State<UserDetailsPage>
       _limit = computeInitialLimit();
       attachResponsivePageSize();
       _fetchPage(page: 1);
+      _offerDraftRestore();
     });
+  }
+
+  String get _custCode => (widget.userData['cust_code'] ?? '').toString();
+
+  /// If a previous submit hit 401, offer to restore that cart for this
+  /// customer. The draft is cleared after restore or decline.
+  Future<void> _offerDraftRestore() async {
+    final draft = await CartDraft.load();
+    if (draft == null || draft.custCode != _custCode || !mounted) return;
+    final restore = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Restore unsent order?'),
+            content: Text(
+              'You have an unsent order with ${draft.lines.length} item(s) '
+              'for this customer.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Discard'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Restore'),
+              ),
+            ],
+          ),
+    );
+    await CartDraft.clear();
+    if (restore == true && mounted) {
+      setState(() {
+        _addedItems
+          ..clear()
+          ..addAll(draft.lines);
+        _showShopDetails = false;
+      });
+      _submitter.restoreClientOrderId(draft.clientOrderId);
+    }
   }
 
   @override
@@ -154,8 +203,6 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     }
 
     try {
-      final headers = await authHeaders();
-
       final body = <String, dynamic>{
         'comp_code': widget.compCode,
         'page': page,
@@ -164,18 +211,13 @@ class _UserDetailsPageState extends State<UserDetailsPage>
       final searchTerm = _searchController.text.trim();
       if (searchTerm.isNotEmpty) body['search'] = searchTerm;
 
-      final response = await http.post(
-        Uri.parse('$baseUrl/shopdetails'),
-        headers: headers,
-        body: jsonEncode(body),
-      );
+      final response = await _api.post('/shopdetails', body: body);
 
-      debugPrint('SHOP DETAILS STATUS: ${response.statusCode}');
-
-      if (response.statusCode == 401) {
-        clearAuthAndNavigateToLogin();
-        return;
+      if (kDebugMode) {
+        debugPrint('SHOP DETAILS STATUS: ${response.statusCode}');
       }
+
+      if (response.statusCode == 401) return; // ApiClient sends to login
 
       if (response.statusCode != 200) {
         throw Exception(
@@ -240,73 +282,94 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     await _fetchPage(page: _page + 1);
   }
 
- Future<void> _placeOrderAndGetPdf() async {
-  if (_addedItems.isEmpty) {
-    _showErrorSnackBar('Add at least one item');
-    return;
-  }
+  Future<void> _placeOrderAndGetPdf() async {
+    if (_isGeneratingBill) return;
+    if (_addedItems.isEmpty) {
+      _showErrorSnackBar('Add at least one item');
+      return;
+    }
 
-  setState(() {
-    _isGeneratingBill = true;
-  });
+    setState(() {
+      _isGeneratingBill = true;
+    });
 
-  try {
-    final prefs = await SharedPreferences.getInstance();
-    final userId = prefs.getString('user_id');
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userId = prefs.getString('user_id');
 
-    final requestBody = {
-      'comp_code': widget.compCode,
-      'user_id': userId,
-      'customer': {
-        'code': (widget.userData['cust_code'] ?? '').toString(),
+      final customer = {
+        'code': _custCode,
         'name': (widget.userData['cust_name'] ?? '').toString(),
         'phone': (widget.userData['cust_phone'] ?? '').toString(),
         'address': (widget.userData['cust_address'] ?? '').toString(),
         'area': (widget.userData['cust_area'] ?? '').toString(),
         'type': (widget.userData['cust_type'] ?? widget.custType).toString(),
-      },
-      'order_details': _addedItems,
-    };
+      };
+      final requestBody = {
+        'comp_code': widget.compCode,
+        'user_id': userId,
+        'customer': customer,
+        'order_details': _addedItems,
+      };
 
-    final headers = await authHeaders();
-
-    final response = await http.post(
-      Uri.parse('$baseUrl/orders'),
-      body: jsonEncode(requestBody),
-      headers: headers,
-    );
-
-    if (response.statusCode != 200 &&
-        response.statusCode != 201) {
-      throw Exception(
-        'Order failed. Status: ${response.statusCode}, '
-        'Response: ${response.body}',
+      final result = await _submitter.submit(
+        requestBody,
+        before401:
+            (id) => CartDraft(
+              custCode: _custCode,
+              customer: customer,
+              lines: List<Map<String, dynamic>>.from(_addedItems),
+              clientOrderId: id,
+            ).save(),
       );
-    }
 
-    final pdfBytes = _parsePdfBytes(response);
-    final file = await _savePdfToFile(pdfBytes);
-
-    if (!mounted) return;
-
-    setState(() {
-      _addedItems.clear();
-    });
-
-    _showSuccessSnackBar('Order submitted successfully!');
-    _navigateToPdfPreview(file);
-  } catch (error) {
-    if (mounted) {
-      _showErrorSnackBar('Error submitting order: $error');
-    }
-  } finally {
-    if (mounted) {
-      setState(() {
-        _isGeneratingBill = false;
-      });
+      switch (result.status) {
+        case OrderSubmitStatus.success:
+          final pdfBytes = _parsePdfBytes(result.response!);
+          final file = await _savePdfToFile(pdfBytes);
+          if (!mounted) return;
+          setState(() {
+            _addedItems.clear();
+          });
+          _showSuccessSnackBar('Order submitted successfully!');
+          _navigateToPdfPreview(file);
+        case OrderSubmitStatus.retryable:
+          if (mounted) _showRetrySnackBar(result.message ?? kCantReachServer);
+        case OrderSubmitStatus.rejected:
+          if (mounted) _showErrorSnackBar(result.message ?? 'Order rejected');
+        case OrderSubmitStatus.busy:
+        case OrderSubmitStatus.unauthorized:
+          break;
+      }
+    } catch (error) {
+      if (mounted) {
+        _showErrorSnackBar('Error submitting order: $error');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isGeneratingBill = false;
+        });
+      }
     }
   }
-}
+
+  void _showRetrySnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red.shade400,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: 'Retry',
+          textColor: Colors.white,
+          onPressed: _placeOrderAndGetPdf,
+        ),
+      ),
+    );
+  }
+
   // ==================== HELPER METHODS ====================
 
   Uint8List _parsePdfBytes(http.Response response) {
@@ -394,6 +457,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     Map<String, dynamic> oldItem,
     Map<String, dynamic> newItem,
   ) {
+    _submitter.cartChanged();
     setState(() {
       final index = _addedItems.indexWhere(
         (element) => element['item_code'] == oldItem['item_code'],
@@ -407,6 +471,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   }
 
   void _deleteItem(Map<String, dynamic> item) {
+    _submitter.cartChanged();
     setState(() {
       _addedItems.removeWhere(
         (element) => element['item_code'] == item['item_code'],
@@ -675,7 +740,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         if (!_showShopDetails && _addedItems.isNotEmpty)
           CheckoutBar(
             total: _calculateTotal(),
-            onPressed: _placeOrderAndGetPdf,
+            onPressed: _isGeneratingBill ? null : _placeOrderAndGetPdf,
           ),
       ],
     );

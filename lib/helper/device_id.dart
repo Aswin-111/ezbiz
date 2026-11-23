@@ -32,7 +32,7 @@ class DeviceId {
     final prefs = await SharedPreferences.getInstance();
     var id = prefs.getString(_key);
     if (id == null || id.isEmpty) {
-      id = _randomUuidV4();
+      id = randomUuidV4();
       await prefs.setString(_key, id);
     }
     _cached = id;
@@ -50,7 +50,8 @@ class DeviceId {
   }
 }
 
-String _randomUuidV4() {
+/// Random RFC 4122 UUID v4 (also used for order idempotency keys).
+String randomUuidV4() {
   final rng = Random.secure();
   final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
 

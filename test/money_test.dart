@@ -96,6 +96,7 @@ void main() {
     });
     expect(cart.totalPaise, 30001);
     expect(edit.totalPaise, 30001);
+    expect(computeOrder([cart, edit]).total, 600.02);
     expect(
       cartTotalPaise([
         {'qty': 1, 'item_price1': 1.3, 'item_tax': 5},

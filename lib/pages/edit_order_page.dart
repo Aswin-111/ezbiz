@@ -456,6 +456,7 @@ class _EditOrderPageState extends State<EditOrderPage>
       'mrp': TextEditingController(
         text: _asDouble(item['item_mrp']).toStringAsFixed(2),
       ),
+      'wholesale': TextEditingController(text: rateText(wholesaleRate(item))), // display only
       'tax': TextEditingController(
         text: _asDouble(item['item_tax']).toStringAsFixed(2),
       ),
@@ -776,6 +777,7 @@ class _EditOrderPageState extends State<EditOrderPage>
         return ShopItemCard(
           item: item,
           rate: rate,
+          wholesale: wholesaleRate(item),
           stock: stock,
           uom: uom,
           onAdd: () {
@@ -980,6 +982,15 @@ class _EditOrderPageState extends State<EditOrderPage>
                                         child: _buildDialogField(
                                           'MRP',
                                           controllers['mrp']!,
+                                          enabled: false,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      // Read-only wholesale rate (item_price2); never used for money.
+                                      Expanded(
+                                        child: _buildDialogField(
+                                          'Wholesale',
+                                          controllers['wholesale']!,
                                           enabled: false,
                                         ),
                                       ),

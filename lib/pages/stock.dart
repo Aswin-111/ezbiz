@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/helper/money.dart';
+import 'package:ezbiz/helper/cart_formulas.dart' show wholesaleRate, rateText;
 import 'package:ezbiz/DetailWidgets/cart_item_card.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
 import 'package:ezbiz/helper/helper.dart';
@@ -331,6 +332,7 @@ class _StockPageState extends State<StockPage>
         return ShopItemCard(
           item: item,
           rate: rate,
+          wholesale: wholesaleRate(item),
           stock: stock,
           uom: uom,
           onAdd: () {},
@@ -374,6 +376,7 @@ class _StockPageState extends State<StockPage>
     return {
       'stock': TextEditingController(text: item['item_qty']?.toString() ?? ''),
       'mrp': TextEditingController(text: item['item_mrp']?.toString() ?? ''),
+      'wholesale': TextEditingController(text: rateText(wholesaleRate(item))), // display only
       'tax': TextEditingController(text: item['item_tax']?.toString() ?? ''),
       'rate': TextEditingController(text: rate.toStringAsFixed(2)),
       'netrate': TextEditingController(text: netrate.toStringAsFixed(2)),
@@ -506,6 +509,9 @@ class _StockPageState extends State<StockPage>
                           _dialogField('Stock', c['stock']!, enabled: false),
                           const SizedBox(height: 14),
                           _dialogField('MRP', c['mrp']!, enabled: false),
+                          const SizedBox(height: 14),
+                          // Read-only wholesale rate (item_price2); never used for money.
+                          _dialogField('Wholesale', c['wholesale']!, enabled: false),
                           const SizedBox(height: 14),
                           Row(
                             children: [

@@ -50,6 +50,37 @@ void main() {
     expect(_button(tester, 'order-delete').onPressed, isNull);
   });
 
+  testWidgets('cancelled order: shows Cancelled, Edit and Delete disabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        OrderDetailPage(
+          ordNo: 9,
+          api: _api({
+            'order': {
+              'ord_no': 9,
+              'status': 'CANCELLED',
+              'customer': {'name': 'A'},
+              'totals': {'trx_total': 10, 'trx_netamount': 10},
+            },
+            'items': [],
+            'computed_summary': {'tax': 0, 'discount': 0},
+          }),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Cancelled'), findsWidgets);
+    expect(find.text('Pending'), findsNothing);
+    expect(_button(tester, 'order-edit').onPressed, isNull);
+    expect(_button(tester, 'order-delete').onPressed, isNull);
+    expect(
+      _button(tester, 'order-edit').tooltip,
+      'Cancelled in the billing software',
+    );
+  });
+
   testWidgets('pending order: Edit and Delete enabled; summary in rupees', (
     tester,
   ) async {

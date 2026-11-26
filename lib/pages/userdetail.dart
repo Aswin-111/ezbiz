@@ -541,7 +541,10 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     // Pure logic in cart_formulas.dart (unit-tested). A line already in the
     // cart re-opens with its saved rate; a catalogue item is priced from the
     // tax-inclusive price list.
-    final texts = cartDialogTexts(item, widget.custType);
+    final texts = {
+      ...cartDialogTexts(item, widget.custType),
+      'wholesale': rateText(wholesaleRate(item)), // display only
+    };
     return texts.map(
       (key, value) => MapEntry(key, TextEditingController(text: value)),
     );
@@ -793,6 +796,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         return ShopItemCard(
           item: item,
           rate: rate,
+          wholesale: wholesaleRate(item),
           stock: stock,
           uom: uom,
           onAdd: () {
@@ -966,6 +970,15 @@ class _UserDetailsPageState extends State<UserDetailsPage>
                                         child: _buildDialogField(
                                           'MRP',
                                           controllers['mrp']!,
+                                          enabled: false,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      // Read-only wholesale rate (item_price2); never used for money.
+                                      Expanded(
+                                        child: _buildDialogField(
+                                          'Wholesale',
+                                          controllers['wholesale']!,
                                           enabled: false,
                                         ),
                                       ),

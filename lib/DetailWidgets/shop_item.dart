@@ -1,4 +1,5 @@
 // lib/widgets/shop_item_card.dart
+import 'package:ezbiz/helper/cart_formulas.dart' show rateText;
 import 'package:flutter/material.dart';
 
 class ShopItemCard extends StatelessWidget {
@@ -9,6 +10,8 @@ class ShopItemCard extends StatelessWidget {
   final VoidCallback onAdd;
   // final VoidCallback? onAdd;
   final bool showAddButton; // ✅ NEW
+  /// Read-only wholesale rate (item_price2), shown next to the rate; null hides it.
+  final double? wholesale;
 
 
    const ShopItemCard({
@@ -19,6 +22,7 @@ class ShopItemCard extends StatelessWidget {
     required this.uom,
     required this.onAdd,
     this.showAddButton = true, // ✅ default ON
+    this.wholesale,
   });
 
 
@@ -71,7 +75,9 @@ class ShopItemCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  runSpacing: 4,
                   children: [
                     Container(
                       padding: const EdgeInsets.all(4),
@@ -99,6 +105,18 @@ class ShopItemCard extends StatelessWidget {
                         color: Colors.grey[800],
                       ),
                     ),
+                    if (wholesale != null) ...[
+                      const SizedBox(width: 12),
+                      Text(
+                        'Wholesale: ${rateText(wholesale!)}',
+                        key: const Key('wholesale-rate'),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],

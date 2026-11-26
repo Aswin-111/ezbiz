@@ -152,7 +152,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
     if (_fromDate != null) qp["from"] = _fmt(_fromDate!);
     if (_toDate != null) qp["to"] = _fmt(_toDate!);
 
-    if (_status == "N" || _status == "Y") {
+    if (_status == "N" || _status == "Y" || _status == "C") {
       qp["status"] = _status;
     }
 
@@ -471,12 +471,14 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   Color _statusColor(String s) {
     if (s == "Y") return Color(0xFF4CAF50);
     if (s == "N") return Color(0xFFFF9800);
+    if (s == "C") return Colors.red;
     return Colors.grey;
   }
 
   String _statusText(String s) {
     if (s == "Y") return "Billed";
     if (s == "N") return "Pending";
+    if (s == "C") return "Cancelled";
     return s;
   }
 
@@ -697,6 +699,12 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                   label: "Billed",
                   selected: _status == "Y",
                   onTap: () => _setStatus("Y"),
+                ),
+                SizedBox(width: 10.w),
+                _filterChip(
+                  label: "Cancelled",
+                  selected: _status == "C",
+                  onTap: () => _setStatus("C"),
                 ),
               ],
             ),

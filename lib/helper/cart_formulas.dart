@@ -19,6 +19,13 @@ double catalogueNetRate(Map<String, dynamic> item, String custType) {
   return p1;
 }
 
+/// Wholesale rate (item_price2, the price list wholesale 'W' customers get).
+/// Display only: reps can't edit it and the cart never reads it from here.
+double wholesaleRate(Map<String, dynamic> item) => _toDouble(item['item_price2']);
+
+/// A rate for display: 2 decimals, or "—" when missing / 0.
+String rateText(double value) => value > 0 ? value.toStringAsFixed(2) : '—';
+
 /// Tax-inclusive net rate -> tax-exclusive rate.
 double netRateToRate(double netRate, double taxPercent) {
   if (taxPercent <= 0) return netRate;

@@ -28,10 +28,17 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   List<Map<String, dynamic>> _editableItems = [];
   late final ApiClient _api = widget.api ?? ApiClient.shared;
 
-  /// Billed orders are owned by the billing software: no edit/delete.
+  String get _orderStatus =>
+      (_orderData?["order"]?["status"] ?? "").toString().toUpperCase();
+
+  /// Billed or cancelled orders are owned by the billing software: no
+  /// edit/delete until the operator moves them back to pending.
   bool get _isBilled =>
-      (_orderData?["order"]?["status"] ?? "").toString().toUpperCase() ==
-      "BILLED";
+      _orderStatus == "BILLED" || _orderStatus == "CANCELLED";
+
+  String get _lockedTooltip => _orderStatus == "CANCELLED"
+      ? "Cancelled in the billing software"
+      : "Already billed";
   @override
   void initState() {
     super.initState();
@@ -263,12 +270,16 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       return Color(0xFF4CAF50);
     if (status.toUpperCase() == "PENDING" || status == "N")
       return Color(0xFFFF9800);
+    if (status.toUpperCase() == "CANCELLED" || status == "C") {
+      return Colors.red;
+    }
     return Colors.grey;
   }
 
   String _statusText(String status) {
     if (status.toUpperCase() == "BILLED" || status == "Y") return "Billed";
     if (status.toUpperCase() == "PENDING" || status == "N") return "Pending";
+    if (status.toUpperCase() == "CANCELLED" || status == "C") return "Cancelled";
     return status;
   }
 
@@ -616,7 +627,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             if (!_isLoading)
               IconButton(
                 key: const Key('order-edit'),
-                tooltip: _isBilled ? "Already billed" : "Edit",
+                tooltip: _isBilled ? _lockedTooltip : "Edit",
                 onPressed: _isBilled ? null : () async {
                   if (_orderData == null) return;
 
@@ -643,7 +654,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             if (!_isLoading)
               IconButton(
                 key: const Key('order-delete'),
-                tooltip: _isBilled ? "Already billed" : "Delete",
+                tooltip: _isBilled ? _lockedTooltip : "Delete",
                 onPressed: _isBilled ? null : _confirmDeleteOrder,
                 icon: Icon(
                   Icons.delete_outline,

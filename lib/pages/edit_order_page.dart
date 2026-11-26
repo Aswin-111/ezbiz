@@ -456,7 +456,9 @@ class _EditOrderPageState extends State<EditOrderPage>
       'mrp': TextEditingController(
         text: _asDouble(item['item_mrp']).toStringAsFixed(2),
       ),
-      'wholesale': TextEditingController(text: rateText(wholesaleRate(item))), // display only
+      'wholesale': TextEditingController(
+        text: rateText(wholesaleFor(item, _userDetails)),
+      ), // display only
       'tax': TextEditingController(
         text: _asDouble(item['item_tax']).toStringAsFixed(2),
       ),
@@ -530,7 +532,9 @@ class _EditOrderPageState extends State<EditOrderPage>
     final subtotal =
         computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
 
-    return {
+    // The wholesale rate rides along for re-opening (display only; the PUT
+    // body below maps named fields and never sends it).
+    return withWholesale({
       'item_code': item['item_code'],
       'item_name': item['item_name'],
       'item_uom': item['item_uom'],
@@ -545,7 +549,7 @@ class _EditOrderPageState extends State<EditOrderPage>
       'offer': controllers['offer']!.text,
       'netrate': netrate,
       'subtotal': subtotal,
-    };
+    }, wholesaleFor(item, _userDetails));
   }
 
   // ==================== SNACKBAR METHODS ====================

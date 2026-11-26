@@ -23,6 +23,33 @@ double catalogueNetRate(Map<String, dynamic> item, String custType) {
 /// Display only: reps can't edit it and the cart never reads it from here.
 double wholesaleRate(Map<String, dynamic> item) => _toDouble(item['item_price2']);
 
+/// Wholesale rate for the item dialog: the line's own item_price2, else the
+/// already-loaded catalogue's (matched by item_code), else 0 (shown as "—").
+double wholesaleFor(
+  Map<String, dynamic> item,
+  Iterable<Map<String, dynamic>> catalogue,
+) {
+  final own = wholesaleRate(item);
+  if (own > 0) return own;
+  final code = (item['item_code'] ?? '').toString();
+  if (code.isEmpty) return 0;
+  for (final c in catalogue) {
+    if ((c['item_code'] ?? '').toString() == code) return wholesaleRate(c);
+  }
+  return 0;
+}
+
+/// Carries the wholesale rate on a cart line so a re-opened line can show it.
+/// Display only: [orderDetailsPayload] strips it before the order is sent.
+Map<String, dynamic> withWholesale(Map<String, dynamic> line, double wholesale) =>
+    wholesale > 0 ? {...line, 'item_price2': wholesale} : line;
+
+/// Cart lines exactly as POST /orders received them before the wholesale
+/// rate was carried on the line (same keys, same order).
+List<Map<String, dynamic>> orderDetailsPayload(
+  List<Map<String, dynamic>> lines,
+) => [for (final l in lines) Map<String, dynamic>.from(l)..remove('item_price2')];
+
 /// A rate for display: 2 decimals, or "—" when missing / 0.
 String rateText(double value) => value > 0 ? value.toStringAsFixed(2) : '—';
 

@@ -325,7 +325,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         'comp_code': widget.compCode,
         'user_id': userId,
         'customer': customer,
-        'order_details': _addedItems,
+        'order_details': orderDetailsPayload(_addedItems),
       };
 
       final result = await _submitter.submit(
@@ -543,7 +543,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     // tax-inclusive price list.
     final texts = {
       ...cartDialogTexts(item, widget.custType),
-      'wholesale': rateText(wholesaleRate(item)), // display only
+      'wholesale': rateText(wholesaleFor(item, _userDetails)), // display only
     };
     return texts.map(
       (key, value) => MapEntry(key, TextEditingController(text: value)),
@@ -554,9 +554,10 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     Map<String, dynamic> item,
     Map<String, TextEditingController> controllers,
   ) {
-    return collectCartLine(
-      item,
-      controllers.map((key, c) => MapEntry(key, c.text)),
+    // The wholesale rate rides along for re-opening (display only).
+    return withWholesale(
+      collectCartLine(item, controllers.map((key, c) => MapEntry(key, c.text))),
+      wholesaleFor(item, _userDetails),
     );
   }
 

@@ -1,7 +1,16 @@
+import 'dart:convert';
+
+import 'package:ezbiz/DetailWidgets/checkout_bar.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
 import 'package:ezbiz/helper/cart_formulas.dart';
+import 'package:ezbiz/pages/userdetail.dart';
+import 'package:ezbiz/services/api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Wholesale rate (item_price2) is display-only: shown next to the rate,
 // never editable, and never changes what the cart charges.
@@ -85,5 +94,110 @@ void main() {
     await pumpCard(tester, {...item, 'item_price2': 0});
     expect(tester.takeException(), isNull);
     expect(find.text('Wholesale: —'), findsOneWidget);
+  });
+
+  test('wholesaleFor: own value, else catalogue by item_code, else 0', () {
+    final catalogue = [
+      {'item_code': 'I1', 'item_price2': 112},
+      {'item_code': 'I2', 'item_price2': 0},
+    ];
+    expect(wholesaleFor({'item_code': 'I1', 'item_price2': 99}, catalogue), 99);
+    expect(wholesaleFor({'item_code': 'I1'}, catalogue), 112); // saved order line
+    expect(wholesaleFor({'item_code': 'I2'}, catalogue), 0);
+    expect(wholesaleFor({'item_code': 'I9'}, catalogue), 0); // not loaded → "—"
+    expect(wholesaleFor({'item_code': 'I1'}, const []), 0);
+  });
+
+  test('order payload drops the display-only wholesale rate, keeps key order', () {
+    final line = collectCartLine(item, cartDialogTexts(item, 'R'));
+    final carried = withWholesale(line, 112);
+    expect(carried['item_price2'], 112);
+    expect(jsonEncode(orderDetailsPayload([carried])), jsonEncode([line]));
+    expect(withWholesale(line, 0), same(line));
+  });
+
+  testWidgets('add item → re-open from cart: Wholesale equals the item card', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'comp_code': 'X', 'user_id': 'U1'});
+    final orderBodies = <Map<String, dynamic>>[];
+    final api = ApiClient(
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('/shopdetails')) {
+          return http.Response(
+            jsonEncode({'total': 1, 'page': 1, 'limit': 20, 'totalPages': 1, 'data': [item]}),
+            200,
+          );
+        }
+        if (r.url.path.endsWith('/orders')) {
+          orderBodies.add(jsonDecode(r.body) as Map<String, dynamic>);
+          throw http.ClientException('offline');
+        }
+        return http.Response('{"data":[]}', 200);
+      }),
+      baseUrl: 'https://test.invalid',
+      headers: () async => {'Content-Type': 'application/json'},
+      onUnauthorized: () {},
+    );
+    await tester.pumpWidget(
+      ScreenUtilInit(
+        designSize: const Size(375, 812),
+        child: MaterialApp(
+          home: UserDetailsPage(
+            userData: const {'cust_code': 'C1'},
+            compCode: 'X',
+            custType: 'R',
+            api: api,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final cardText =
+        tester.widget<Text>(find.byKey(const Key('wholesale-rate'))).data!;
+    expect(cardText, 'Wholesale: 112.00');
+    String dialogWholesale() =>
+        tester
+            .widget<TextFormField>(
+              find.widgetWithText(TextFormField, 'Wholesale'),
+            )
+            .controller!
+            .text;
+
+    // Add from the catalogue.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ShopItemCard),
+        matching: find.byIcon(Icons.add),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(dialogWholesale(), '112.00');
+    final field = tester.widget<TextFormField>(
+      find.widgetWithText(TextFormField, 'Wholesale'),
+    );
+    expect(field.enabled, isFalse); // read-only
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    // Re-open the line from the cart.
+    await tester.tap(find.byIcon(Icons.edit_outlined).first);
+    await tester.pumpAndSettle();
+    expect('Wholesale: ${dialogWholesale()}', cardText);
+    Navigator.of(tester.element(find.text('Add'))).pop();
+    await tester.pumpAndSettle();
+
+    // The order request carries no wholesale rate (body unchanged).
+    tester.widget<CheckoutBar>(find.byType(CheckoutBar)).onPressed!();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(orderBodies, hasLength(1));
+    final sent = (orderBodies.single['order_details'] as List).single as Map;
+    expect(sent.containsKey('item_price2'), isFalse);
+    expect(
+      sent.keys.toList(),
+      collectCartLine(item, cartDialogTexts(item, 'R')).keys.toList(),
+    );
   });
 }

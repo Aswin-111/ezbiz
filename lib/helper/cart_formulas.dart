@@ -153,7 +153,10 @@ Map<String, dynamic> collectCartLine(Map<String, dynamic> item, Map<String, Stri
     'qty': double.tryParse((texts['qty'] ?? '').trim()) ?? 1.0,
     'free': _toDouble(texts['free']),
     'offer': texts['offer'] ?? '',
-    'netrate': rate + (rate * tax / 100),
+    // Display only (the server recomputes it from the rate): keep the Net
+    // Rate the rep saw, so re-opening shows 45.00, not 45.01.
+    'netrate': double.tryParse((texts['netrate'] ?? '').trim()) ??
+        rate + (rate * tax / 100),
     'subtotal': computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total,
   };
 }

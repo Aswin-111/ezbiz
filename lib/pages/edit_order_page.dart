@@ -417,6 +417,19 @@ class _EditOrderPageState extends State<EditOrderPage>
 
   // ========== CALCULATION METHODS (UNCHANGED) ==========
 
+  /// Quantity / Discount changed: only the subtotal moves; Rate and Net Rate
+  /// stay exactly as the rep sees them.
+  void _recalculateSubtotal(Map<String, TextEditingController> controllers) {
+    final rate = double.tryParse(controllers['rate']!.text) ?? 0.0;
+    final tax = double.tryParse(controllers['tax']!.text) ?? 0.0;
+    final discount = double.tryParse(controllers['discount']!.text) ?? 0.0;
+    final quantity = double.tryParse(controllers['qty']!.text) ?? 1.0;
+    controllers['subtotal']!.text =
+        computeLine(qty: quantity, rate: rate, tax: tax, disc: discount)
+            .total
+            .toStringAsFixed(2);
+  }
+
   void _recalculateFromRate(Map<String, TextEditingController> controllers) {
     final rate = double.tryParse(controllers['rate']!.text) ?? 0.0;
     final tax = double.tryParse(controllers['tax']!.text) ?? 0.0;
@@ -437,9 +450,11 @@ class _EditOrderPageState extends State<EditOrderPage>
     final discount = double.tryParse(controllers['discount']!.text) ?? 0.0;
     final quantity = double.tryParse(controllers['qty']!.text) ?? 1.0;
 
-    final rate = netrate / (1 + (tax / 100));
-    final subtotalTarget = rate * (1 - (discount / 100));
-    final subtotal = (subtotalTarget * (1 + (tax / 100))) * quantity;
+    // The cart bills the 2-dp Rate, so the Subtotal shown uses that same
+    // rounded rate through money.dart.
+    final rate = double.parse((netrate / (1 + (tax / 100))).toStringAsFixed(2));
+    final subtotal =
+        computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
 
     controllers['rate']!.text = rate.toStringAsFixed(2);
     controllers['subtotal']!.text = subtotal.toStringAsFixed(2);
@@ -450,7 +465,11 @@ class _EditOrderPageState extends State<EditOrderPage>
   ) {
     final rate = _getItemRate(item);
     final tax = _asDouble(item['item_tax']);
-    final netrate = rate + (rate * tax / 100);
+    // Same as the cart dialog: a catalogue item opens with its price-list net
+    // rate, a line with the net rate it was saved with.
+    final netrate = item.containsKey('subtotal')
+        ? asDouble(item['netrate'], fallback: rate + (rate * tax / 100))
+        : catalogueNetRate(item, _custType);
 
     return {
       'stock': TextEditingController(text: _stockText(item)),
@@ -504,7 +523,7 @@ class _EditOrderPageState extends State<EditOrderPage>
     final discount = asDouble(item['discount']);
     final mrp = asDouble(item['mrp']);
 
-    final netrate = price + (price * tax / 100);
+    final netrate = asDouble(item['netrate'], fallback: price + (price * tax / 100));
     final subtotal =
         computeLine(qty: qty, rate: price, tax: tax, disc: discount).total;
 
@@ -559,8 +578,11 @@ class _EditOrderPageState extends State<EditOrderPage>
       'qty': _asDouble(controllers['qty']!.text, fallback: 1.0),
       'free': _asDouble(controllers['free']!.text),
       'offer': controllers['offer']!.text,
-      'netrate': netrate,
+      'netrate':
+          double.tryParse(controllers['netrate']!.text.trim()) ?? netrate,
       'subtotal': subtotal,
+      // Cess is never charged but is passed to the billing program: keep it.
+      'cess': item['cess'] ?? item['item_cess'] ?? 0,
     }, wholesaleFor(item, _userDetails));
   }
 
@@ -1033,7 +1055,7 @@ class _EditOrderPageState extends State<EditOrderPage>
                                           'Discount',
                                           controllers['discount']!,
                                           onChanged: (_) {
-                                            _recalculateFromRate(controllers);
+                                            _recalculateSubtotal(controllers);
                                             setDialogState(() {});
                                           },
                                         ),
@@ -1045,7 +1067,7 @@ class _EditOrderPageState extends State<EditOrderPage>
                                           controllers['qty']!,
                                           autofocus: true,
                                           onChanged: (_) {
-                                            _recalculateFromRate(controllers);
+                                            _recalculateSubtotal(controllers);
                                             setDialogState(() {});
                                           },
                                         ),

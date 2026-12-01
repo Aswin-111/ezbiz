@@ -492,6 +492,19 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
   // ========== CALCULATION METHODS (UNCHANGED) ==========
 
+  /// Quantity / Discount changed: only the subtotal moves; Rate and Net Rate
+  /// stay exactly as the rep sees them.
+  void _recalculateSubtotal(Map<String, TextEditingController> controllers) {
+    final rate = double.tryParse(controllers['rate']!.text) ?? 0.0;
+    final tax = double.tryParse(controllers['tax']!.text) ?? 0.0;
+    final discount = double.tryParse(controllers['discount']!.text) ?? 0.0;
+    final quantity = double.tryParse(controllers['qty']!.text) ?? 1.0;
+    controllers['subtotal']!.text =
+        computeLine(qty: quantity, rate: rate, tax: tax, disc: discount)
+            .total
+            .toStringAsFixed(2);
+  }
+
   void _recalculateFromRate(Map<String, TextEditingController> controllers) {
     final rate = double.tryParse(controllers['rate']!.text) ?? 0.0;
     final tax = double.tryParse(controllers['tax']!.text) ?? 0.0;
@@ -512,9 +525,11 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     final discount = double.tryParse(controllers['discount']!.text) ?? 0.0;
     final quantity = double.tryParse(controllers['qty']!.text) ?? 1.0;
 
-    final rate = netrate / (1 + (tax / 100));
-    final subtotalTarget = rate * (1 - (discount / 100));
-    final subtotal = (subtotalTarget * (1 + (tax / 100))) * quantity;
+    // The cart bills the 2-dp Rate, so the Subtotal shown uses that same
+    // rounded rate through money.dart.
+    final rate = double.parse((netrate / (1 + (tax / 100))).toStringAsFixed(2));
+    final subtotal =
+        computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total;
 
     controllers['rate']!.text = rate.toStringAsFixed(2);
     controllers['subtotal']!.text = subtotal.toStringAsFixed(2);
@@ -991,7 +1006,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
                                           'Discount',
                                           controllers['discount']!,
                                           onChanged: (_) {
-                                            _recalculateFromRate(controllers);
+                                            _recalculateSubtotal(controllers);
                                             setDialogState(() {});
                                           },
                                         ),
@@ -1003,7 +1018,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
                                           controllers['qty']!,
                                           autofocus: true,
                                           onChanged: (_) {
-                                            _recalculateFromRate(controllers);
+                                            _recalculateSubtotal(controllers);
                                             setDialogState(() {});
                                           },
                                         ),

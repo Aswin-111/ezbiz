@@ -81,22 +81,6 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
   final NumberFormat _moneyFormat = NumberFormat('#,##0.##');
 
-  int _asInt(dynamic value, {int fallback = 0}) {
-    if (value == null) return fallback;
-    if (value is int) return value;
-    if (value is double) return value.toInt();
-    if (value is num) return value.toInt();
-
-    final text = value.toString().trim();
-    final asInt = int.tryParse(text);
-    if (asInt != null) return asInt;
-
-    final asDouble = double.tryParse(text);
-    if (asDouble != null) return asDouble.toInt();
-
-    return fallback;
-  }
-
   double _asDouble(dynamic value, {double fallback = 0.0}) {
     if (value == null) return fallback;
     if (value is double) return value;
@@ -248,7 +232,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           'item_code': (item['item_code'] ?? '').toString(),
           'item_name': (item['item_name'] ?? '').toString(),
           'item_uom': (item['item_uom'] ?? '').toString(),
-          'item_qty': _asInt(item['item_qty']),
+          'item_qty': asDouble(item['item_qty']), // fractional stock (MTR, KG)
           'item_price1': _asDouble(item['item_price1']),
           'item_price2': _asDouble(item['item_price2']),
           'item_price3': _asDouble(item['item_price3']),
@@ -654,7 +638,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         },
       ),
       title: Text(
-        widget.userData['cust_name'] ?? 'Customer Details',
+        asText(widget.userData['cust_name'], fallback: 'Customer Details'),
         style: const TextStyle(
           color: Colors.black,
           fontSize: 18,
@@ -696,9 +680,9 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     return Column(
       children: [
         CustomerInfoCard(
-          custName: widget.userData['cust_name'] ?? '',
-          custAddress: widget.userData['cust_address'] ?? '',
-          custPhone: widget.userData['cust_phone'] ?? '',
+          custName: asText(widget.userData['cust_name']),
+          custAddress: asText(widget.userData['cust_address']),
+          custPhone: asText(widget.userData['cust_phone']),
           custType: widget.custType,
         ),
         ItemSearchBar(

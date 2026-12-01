@@ -21,6 +21,8 @@ class CustomerList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
+      // Always scrollable so pull-to-refresh works on a short list.
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.symmetric(horizontal: 20.w),
       itemCount: users.length,
       itemBuilder: (context, index) {

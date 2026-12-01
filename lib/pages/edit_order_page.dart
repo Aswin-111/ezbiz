@@ -333,7 +333,7 @@ class _EditOrderPageState extends State<EditOrderPage>
       final normalized = parsed.data.map<Map<String, dynamic>>((item) {
         return {
           ...item,
-          'item_qty': _asInt(item['item_qty']),
+          'item_qty': asDouble(item['item_qty']), // fractional stock (MTR, KG)
           'item_price1': _asDouble(item['item_price1']),
           'item_price2': _asDouble(item['item_price2']),
           'item_mrp': _asDouble(item['item_mrp']),
@@ -453,7 +453,7 @@ class _EditOrderPageState extends State<EditOrderPage>
     final netrate = rate + (rate * tax / 100);
 
     return {
-      'stock': TextEditingController(text: _asInt(item['item_qty']).toString()),
+      'stock': TextEditingController(text: _stockText(item)),
       'mrp': TextEditingController(
         text: _asDouble(item['item_mrp']).toStringAsFixed(2),
       ),
@@ -484,6 +484,17 @@ class _EditOrderPageState extends State<EditOrderPage>
                 : '',
       ),
     };
+  }
+
+  /// Stock for the dialog: catalogue items carry it; a saved order line only
+  /// has the ordered qty, so take the loaded catalogue's stock or show "—".
+  String _stockText(Map<String, dynamic> item) {
+    if (!item.containsKey('line_no')) return qtyText(item['item_qty']);
+    final code = asText(item['item_code']);
+    for (final c in _userDetails) {
+      if (asText(c['item_code']) == code) return qtyText(c['item_qty']);
+    }
+    return '—';
   }
 
   Map<String, dynamic> _mapOrderItemToEditable(Map<String, dynamic> item) {

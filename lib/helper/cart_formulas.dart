@@ -1,3 +1,4 @@
+import 'package:ezbiz/helper/num_parse.dart';
 import 'money.dart';
 
 // Pricing formulas used by the order screens, extracted as pure functions
@@ -120,7 +121,7 @@ Map<String, String> cartDialogTexts(Map<String, dynamic> item, String custType) 
     rate = netRateToRate(netrate, tax);
   }
   return {
-    'stock': _toInt(item['item_qty']).toString(),
+    'stock': qtyText(item['item_qty']), // display only; may be fractional
     'mrp': _toDouble(item['item_mrp']).toStringAsFixed(2),
     'tax': tax.toStringAsFixed(2),
     'rate': rate.toStringAsFixed(2),

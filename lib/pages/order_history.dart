@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:ezbiz/pages/order_detail.dart';
 import 'package:flutter/foundation.dart';
@@ -35,7 +36,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   String _status = "ALL"; // ALL | N | Y
 
   // Data
-  final List<Map<String, dynamic>> _orders = [];
+  List<Map<String, dynamic>> _orders = [];
 
   // Pagination
   int _page = 1;
@@ -56,6 +57,12 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   // Scroll
   final ScrollController _scrollController = ScrollController();
   final NumberFormat _moneyFormat = NumberFormat('#,##0.##');
+
+  /// "₹1,234.5", or "—" when the server sent no amount.
+  String _rupees(dynamic value) {
+    final n = asDouble(value, fallback: double.nan);
+    return n.isNaN ? "—" : "₹${_moneyFormat.format(n)}";
+  }
 
   String _formatMoney(dynamic value) {
     final n =
@@ -160,25 +167,19 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
     return Uri.parse("$baseUrl/order-reports").replace(queryParameters: qp);
   }
 
-  void _showSnack(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: Colors.black87,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-
   // -------- Fetch --------
+  // Every page-1 request gets a number; responses for an older request
+  // (refresh or filter change while a page was loading) are dropped.
+  int _requestSeq = 0;
+  String? _loadError;
+
   Future<void> _refresh() async {
     setState(() {
       _isInitialLoading = true;
       _isPageLoading = false;
+      _loadError = null;
 
-      _orders.clear();
+      _orders = [];
       _page = 1;
       _total = 0;
       _totalPages = 1;
@@ -206,13 +207,18 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   }
 
   Future<void> _fetchPage({required int page}) async {
+    final seq = page == 1 ? ++_requestSeq : _requestSeq;
+    bool stale() => !mounted || seq != _requestSeq;
     try {
       setState(() => _isPageLoading = true);
 
       final headers = await authHeaders();
       final uri = _buildUri(page: page);
 
-      final res = await http.get(uri, headers: headers);
+      final res = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 20));
+      if (stale()) return;
 
       if (res.statusCode == 200) {
         final Map<String, dynamic> jsonData = jsonDecode(res.body);
@@ -236,7 +242,8 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
           _subtotalTrxNet = asDouble(subtotal["trx_netamount"]);
           _subtotalCount = asInt(subtotal["count"]);
 
-          _orders.addAll(newOrders);
+          _orders = [..._orders, ...newOrders];
+          _loadError = null;
 
           _hasMore = _page < _totalPages;
         });
@@ -244,12 +251,16 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
         clearAuthAndNavigateToLogin();
         return;
       } else {
-        _showSnack("Failed: ${res.statusCode} - ${res.body}");
+        setState(() => _loadError = 'Could not load orders (error ${res.statusCode}). Pull down to try again.');
       }
     } catch (e) {
-      _showSnack("Error: $e");
+      if (!stale()) {
+        setState(() => _loadError = e is TimeoutException
+            ? "Can't reach the server. Pull down to try again."
+            : 'Could not load orders. Pull down to try again.');
+      }
     } finally {
-      if (mounted) setState(() => _isPageLoading = false);
+      if (!stale()) setState(() => _isPageLoading = false);
     }
   }
 
@@ -486,8 +497,8 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   Widget _orderTile(Map<String, dynamic> o) {
     final ordNo = o["ord_no"]?.toString() ?? "-";
     final ordDate = o["ord_date"]?.toString() ?? "-";
-    final trxTotal = asDouble(o["trx_total"]);
-    final trxNet = asDouble(o["trx_netamount"]);
+    final trxTotal = o["trx_total"];
+    final trxNet = o["trx_netamount"];
     final status = o["status_flag"]?.toString() ?? "-";
     final custName = (o["cust_name"] ?? "").toString().trim();
 
@@ -602,7 +613,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                 Expanded(
                   child: _modernStatPill(
                     label: "Total",
-                    value: "₹${_formatMoney(trxTotal)}",
+                    value: _rupees(trxTotal),
                     bg: const Color(0xFFF3F0FF),
                     fg: const Color(0xFF6C63FF),
                   ),
@@ -611,7 +622,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                 Expanded(
                   child: _modernStatPill(
                     label: "Net",
-                    value: "₹${_formatMoney(trxNet)}",
+                    value: _rupees(trxNet),
                     bg: const Color(0xFFEAF8EC),
                     fg: const Color(0xFF2E7D32),
                   ),
@@ -869,7 +880,12 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                     : Stack(
                           children: [
                             if (_orders.isEmpty)
-                              Center(
+                              LayoutBuilder(
+                                builder: (context, box) => SingleChildScrollView(
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  child: SizedBox(
+                                    height: box.maxHeight,
+                                    child: Center(
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
@@ -880,7 +896,8 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                                     ),
                                     SizedBox(height: 16.h),
                                     Text(
-                                      "No matching orders",
+                                      _loadError ?? "No matching orders",
+                                      textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontWeight: FontWeight.w600,
                                         fontSize: 16.sp,
@@ -889,13 +906,18 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                                     ),
                                     SizedBox(height: 8.h),
                                     Text(
-                                      "Change the status or date filters to see results",
+                                      _loadError != null
+                                          ? "Your orders are safe; only the list failed to load"
+                                          : "Change the status or date filters to see results",
                                       style: TextStyle(
                                         fontSize: 13.sp,
                                         color: Colors.black38,
                                       ),
                                     ),
                                   ],
+                                ),
+                              ),
+                                  ),
                                 ),
                               )
                             else

@@ -12,6 +12,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ezbiz/helper/helper.dart';
+import 'package:ezbiz/helper/num_parse.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
 import 'dart:async';
@@ -43,8 +44,13 @@ class _UserDataPageState extends State<UserDataPage>
   bool _hasMore = true;
   Timer? _searchDebounce;
   String _norm(dynamic v) => (v ?? '').toString().trim().toLowerCase();
+  // Every request gets a number; a response for an older one (search typed
+  // or refresh pulled while a page was loading) is dropped.
+  int _requestSeq = 0;
+  int? _serverTotal;
+  String? _loadError;
 
-  int get _filteredResultsCount => _users.length;
+  int get _filteredResultsCount => _serverTotal ?? _users.length;
 
   @override
   void initState() {
@@ -108,8 +114,11 @@ class _UserDataPageState extends State<UserDataPage>
     setState(() {
       _page = 1;
       _hasMore = true;
-      _users.clear();
+      _users = [];
+      _serverTotal = null;
+      _loadError = null;
       _isInitialLoading = true;
+      _isPageLoading = false; // a page still in flight is now stale
     });
 
     await _fetchPage(page: 1);
@@ -125,6 +134,8 @@ class _UserDataPageState extends State<UserDataPage>
   }
 
   Future<void> _fetchPage({required int page}) async {
+    final seq = page == 1 ? ++_requestSeq : _requestSeq;
+    bool stale() => !mounted || seq != _requestSeq;
     try {
       setState(() => _isPageLoading = true);
 
@@ -151,7 +162,10 @@ class _UserDataPageState extends State<UserDataPage>
 
       if (kDebugMode) print("Fetching: $uri");
 
-      final response = await http.get(uri, headers: headers);
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 20));
+      if (stale()) return;
 
       if (response.statusCode == 200) {
         final jsonData = json.decode(response.body);
@@ -185,7 +199,11 @@ class _UserDataPageState extends State<UserDataPage>
 
         setState(() {
           _page = page;
-          _users.addAll(newUsers);
+          _users = [..._users, ...newUsers];
+          _loadError = null;
+          if (jsonData is Map && jsonData['total'] != null) {
+            _serverTotal = asInt(jsonData['total'], fallback: _users.length);
+          }
 
           if (newUsers.length < _limit) {
             _hasMore = false;
@@ -210,8 +228,15 @@ class _UserDataPageState extends State<UserDataPage>
       }
     } catch (e) {
       if (kDebugMode) print("Error fetching page $page: $e");
+      if (!stale()) {
+        setState(() {
+          _loadError = e is TimeoutException
+              ? "Can't reach the server. Check your connection and try again."
+              : 'Could not load customers. Please try again.';
+        });
+      }
     } finally {
-      if (mounted) setState(() => _isPageLoading = false);
+      if (!stale()) setState(() => _isPageLoading = false);
     }
   }
 
@@ -314,9 +339,24 @@ class _UserDataPageState extends State<UserDataPage>
                       Expanded(
                         child: _isInitialLoading
                             ? const ListLoading()
+                            : _loadError != null && _users.isEmpty
+                            ? Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(_loadError!, textAlign: TextAlign.center),
+                                    TextButton(
+                                      onPressed: _refreshAndFetchFirstPage,
+                                      child: const Text('Retry'),
+                                    ),
+                                  ],
+                                ),
+                              )
                             : Stack(
                                 children: [
-                                  NotificationListener<ScrollNotification>(
+                                  RefreshIndicator(
+                                    onRefresh: _refreshAndFetchFirstPage,
+                                    child: NotificationListener<ScrollNotification>(
                                     onNotification: (notification) {
                                       if (notification.metrics.pixels >=
                                           notification
@@ -331,6 +371,7 @@ class _UserDataPageState extends State<UserDataPage>
                                       searchName: '',
                                       selectedArea: 'All',
                                     ),
+                                  ),
                                   ),
                                   if (_isPageLoading)
                                     const Align(

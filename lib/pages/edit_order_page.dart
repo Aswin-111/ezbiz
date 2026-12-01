@@ -581,8 +581,10 @@ class _EditOrderPageState extends State<EditOrderPage>
       'netrate':
           double.tryParse(controllers['netrate']!.text.trim()) ?? netrate,
       'subtotal': subtotal,
-      // Cess is never charged but is passed to the billing program: keep it.
-      'cess': item['cess'] ?? item['item_cess'] ?? 0,
+      // Cess is never charged but is passed to the billing program: a saved
+      // line keeps its stored cess; a newly added item sends none, exactly
+      // like a new order (create never sends item_cess).
+      'cess': item.containsKey('line_no') ? (item['cess'] ?? 0) : 0,
     }, wholesaleFor(item, _userDetails));
   }
 

@@ -589,6 +589,23 @@ void main() {
     expect((h.puts.single['items'] as List).single['cess'], 2);
   });
 
+  // Re-check finding: a catalogue item added while editing must send the
+  // same cess as on a new order (none), not its catalogue cess.
+  testWidgets('edit order: a catalogue item added while editing sends cess 0, like a new order', (t) async {
+    tallView(t);
+    final item = wire({...tubeItem(145), 'item_cess': 12}) as Map<String, dynamic>;
+    final h = Harness()..catalogue = [item];
+    final m = freshModel(item, 'R');
+    await pumpEdit(t, h, 'R', []);
+    await showEditCatalogue(t);
+    await openFromCatalogue(t, 'TUBE');
+    await tapDialogAdd(t);
+    final v = Violations();
+    await saveEdit(t, h, {'TUBE': m}, v, 'cess-new');
+    expect(v.isEmpty, isTrue, reason: v.summary());
+    expect((h.puts.single['items'] as List).single['cess'], 0);
+  });
+
   // ------------------------------------------------ randomized, ≥300 items
 
   // FINDING 3a-3 (expected to FAIL until fixed): the only violations seen are

@@ -14,6 +14,7 @@ import 'package:ezbiz/models/shop_details_response.dart';
 import 'package:ezbiz/services/api_client.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
 import 'package:flutter/foundation.dart';
+import 'package:ezbiz/helper/num_parse.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -486,11 +487,11 @@ class _EditOrderPageState extends State<EditOrderPage>
   }
 
   Map<String, dynamic> _mapOrderItemToEditable(Map<String, dynamic> item) {
-    final qty = (item['qty'] as num?)?.toDouble() ?? 1.0;
-    final price = (item['price'] as num?)?.toDouble() ?? 0.0;
-    final tax = (item['tax'] as num?)?.toDouble() ?? 0.0;
-    final discount = (item['discount'] as num?)?.toDouble() ?? 0.0;
-    final mrp = (item['mrp'] as num?)?.toDouble() ?? 0.0;
+    final qty = asDouble(item['qty'], fallback: 1.0);
+    final price = asDouble(item['price']);
+    final tax = asDouble(item['tax']);
+    final discount = asDouble(item['discount']);
+    final mrp = asDouble(item['mrp']);
 
     final netrate = price + (price * tax / 100);
     final subtotal =
@@ -508,7 +509,7 @@ class _EditOrderPageState extends State<EditOrderPage>
       'item_tax': tax,
       'item_disc': discount,
       'qty': qty,
-      'free': (item['free'] as num?)?.toDouble() ?? 0,
+      'free': asDouble(item['free']),
       'offer': item['offer']?.toString() ?? '',
       'netrate': netrate,
       'subtotal': subtotal,
@@ -776,7 +777,7 @@ class _EditOrderPageState extends State<EditOrderPage>
         final rate = catalogueNetRate(item, _custType);
         final uom = (item['item_uom'] ?? '').toString();
 
-        final int stock = _asInt(item['item_qty']);
+        final stock = asDouble(item['item_qty']);
 
         return ShopItemCard(
           item: item,

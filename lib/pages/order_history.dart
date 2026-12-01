@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:ezbiz/pages/order_detail.dart';
 import 'package:flutter/foundation.dart';
+import 'package:ezbiz/helper/num_parse.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:http/http.dart' as http;
@@ -227,13 +228,13 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
             data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
         setState(() {
-          _page = (pagination["page"] ?? page) as int;
-          _total = (pagination["total"] ?? _total) as int;
-          _totalPages = (pagination["totalPages"] ?? _totalPages) as int;
+          _page = asInt(pagination["page"], fallback: page);
+          _total = asInt(pagination["total"], fallback: _total);
+          _totalPages = asInt(pagination["totalPages"], fallback: _totalPages);
 
-          _subtotalTrxTotal = (subtotal["trx_total"] ?? 0).toDouble();
-          _subtotalTrxNet = (subtotal["trx_netamount"] ?? 0).toDouble();
-          _subtotalCount = (subtotal["count"] ?? 0) as int;
+          _subtotalTrxTotal = asDouble(subtotal["trx_total"]);
+          _subtotalTrxNet = asDouble(subtotal["trx_netamount"]);
+          _subtotalCount = asInt(subtotal["count"]);
 
           _orders.addAll(newOrders);
 
@@ -485,8 +486,8 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   Widget _orderTile(Map<String, dynamic> o) {
     final ordNo = o["ord_no"]?.toString() ?? "-";
     final ordDate = o["ord_date"]?.toString() ?? "-";
-    final trxTotal = o["trx_total"] ?? 0;
-    final trxNet = o["trx_netamount"] ?? 0;
+    final trxTotal = asDouble(o["trx_total"]);
+    final trxNet = asDouble(o["trx_netamount"]);
     final status = o["status_flag"]?.toString() ?? "-";
     final custName = (o["cust_name"] ?? "").toString().trim();
 

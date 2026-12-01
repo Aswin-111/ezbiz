@@ -1,26 +1,28 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/helper/cart_formulas.dart' show wholesaleRate, rateText;
 import 'package:ezbiz/DetailWidgets/cart_item_card.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
-import 'package:ezbiz/helper/helper.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/models/shop_details_response.dart';
+import 'package:ezbiz/services/api_client.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
+import 'package:ezbiz/helper/num_parse.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
 class StockPage extends StatefulWidget {
   final String compCode;
   final String custType; // keep if you want to reuse same pricing logic (R/W)
+  /// Optional for tests; defaults to [ApiClient.shared].
+  final ApiClient? api;
 
   const StockPage({
     Key? key,
     required this.compCode,
     required this.custType,
+    this.api,
   }) : super(key: key);
 
   @override
@@ -29,6 +31,7 @@ class StockPage extends StatefulWidget {
 
 class _StockPageState extends State<StockPage>
     with WidgetsBindingObserver, ResponsivePageSizeMixin<StockPage> {
+  late final ApiClient _api = widget.api ?? ApiClient.shared;
   @override
   double get pageCardHeight => 104;
   @override
@@ -101,8 +104,6 @@ class _StockPageState extends State<StockPage>
     }
 
     try {
-      final headers = await authHeaders();
-
       final body = <String, dynamic>{
         'comp_code': widget.compCode,
         'page': page,
@@ -111,16 +112,9 @@ class _StockPageState extends State<StockPage>
       final searchTerm = _searchController.text.trim();
       if (searchTerm.isNotEmpty) body['search'] = searchTerm;
 
-      final response = await http.post(
-        Uri.parse('$baseUrl/shopdetails'),
-        headers: headers,
-        body: jsonEncode(body),
-      );
+      final response = await _api.post('/shopdetails', body: body);
 
-      if (response.statusCode == 401) {
-        clearAuthAndNavigateToLogin();
-        return;
-      }
+      if (response.statusCode == 401) return; // ApiClient sends to login
 
       if (response.statusCode != 200) {
         _showErrorSnackBar(
@@ -327,7 +321,7 @@ class _StockPageState extends State<StockPage>
         final item = _filteredItems[index];
         final rate = _getItemRate(item);
         final uom = (item['item_uom'] ?? '').toString();
-        final stock = item['item_qty'] ?? 0;
+        final stock = asDouble(item['item_qty']);
 
         return ShopItemCard(
           item: item,

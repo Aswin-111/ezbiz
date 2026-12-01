@@ -1,3 +1,5 @@
+import 'package:ezbiz/helper/num_parse.dart';
+
 /// Response envelope for `POST /shopdetails`.
 ///
 /// Backend shape:
@@ -37,10 +39,10 @@ class ShopDetailsResponse {
           .toList();
       total = items.length;
     } else if (json is Map<String, dynamic>) {
-      total = (json['total'] as num?)?.toInt() ?? 0;
-      page = (json['page'] as num?)?.toInt() ?? 1;
-      limit = (json['limit'] as num?)?.toInt() ?? 0;
-      totalPages = (json['totalPages'] as num?)?.toInt() ?? 1;
+      total = asInt(json['total'], fallback: 0);
+      page = asInt(json['page'], fallback: 1);
+      limit = asInt(json['limit'], fallback: 0);
+      totalPages = asInt(json['totalPages'], fallback: 1);
 
       final raw = json['data'] ?? json['details'] ?? json['items'];
       if (raw is List) {

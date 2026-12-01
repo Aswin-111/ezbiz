@@ -1,11 +1,13 @@
 // lib/widgets/shop_item_card.dart
 import 'package:ezbiz/helper/cart_formulas.dart' show rateText;
+import 'package:ezbiz/helper/num_parse.dart';
 import 'package:flutter/material.dart';
 
 class ShopItemCard extends StatelessWidget {
   final Map<String, dynamic> item;
   final double rate;
-  final int stock;
+  /// Stock on hand; may be negative or fractional (items sold by MTR).
+  final num stock;
   final String uom;
   final VoidCallback onAdd;
   // final VoidCallback? onAdd;
@@ -65,7 +67,7 @@ class ShopItemCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item['item_name'] ?? 'No Name',
+                  asText(item['item_name'], fallback: 'No Name'),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -90,7 +92,7 @@ class ShopItemCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      'Stock: $stock',
+                      'Stock: ${qtyText(stock)}',
                       style: TextStyle(
                           fontSize: 13, color: Colors.grey[600]),
                     ),

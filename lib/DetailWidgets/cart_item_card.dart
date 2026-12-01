@@ -1,4 +1,5 @@
 // lib/widgets/cart_item_card.dart
+import 'package:ezbiz/helper/num_parse.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -65,7 +66,7 @@ class CartItemCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item['item_name'] ?? 'No Name',
+                  asText(item['item_name'], fallback: 'No Name'),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -74,7 +75,10 @@ class CartItemCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
-                Row(
+                // Wrap, not Row: a long qty + amount must not overflow on
+                // a 360 px phone.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       'Qty: ${formatQty(item['qty'])}',

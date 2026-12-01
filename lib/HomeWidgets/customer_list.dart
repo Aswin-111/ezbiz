@@ -1,6 +1,7 @@
 // lib/widgets/customer_list.dart
 import 'package:ezbiz/pages/userdetail.dart';
 import 'package:ezbiz/HomeWidgets/cust_type.dart';
+import 'package:ezbiz/helper/num_parse.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,7 +97,7 @@ class CustomerList extends StatelessWidget {
                       ),
                       child: Center(
                         child: Text(
-                          user['cust_name'][0].toString().toUpperCase(),
+                          initialOf(user['cust_name']),
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 26.sp,
@@ -113,7 +114,7 @@ class CustomerList extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            user['cust_name'],
+                            asText(user['cust_name']),
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16.sp,
@@ -140,7 +141,7 @@ class CustomerList extends StatelessWidget {
                               SizedBox(width: 6.w),
                               Expanded(
                                 child: Text(
-                                  user['cust_address'],
+                                  asText(user['cust_address']),
                                   style: TextStyle(
                                     fontSize: 13.sp,
                                     color: Colors.grey[600],
@@ -168,7 +169,7 @@ class CustomerList extends StatelessWidget {
                               ),
                               SizedBox(width: 6.w),
                               Text(
-                                user['cust_phone'],
+                                asText(user['cust_phone']),
                                 style: TextStyle(
                                   fontSize: 13.sp,
                                   color: Colors.grey[600],
@@ -184,7 +185,7 @@ class CustomerList extends StatelessWidget {
                     Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        CustTypeBox(custType: user['cust_type']),
+                        CustTypeBox(custType: asText(user['cust_type'], fallback: 'R')),
                         SizedBox(height: 10.h),
                         Container(
                           padding: EdgeInsets.all(8.w),

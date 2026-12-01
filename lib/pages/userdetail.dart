@@ -16,6 +16,7 @@ import 'package:ezbiz/services/api_client.dart';
 import 'package:ezbiz/services/order_submitter.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
 import 'package:flutter/foundation.dart';
+import 'package:ezbiz/helper/num_parse.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -792,7 +793,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         final item = _filteredDetails[index];
         final rate = _getItemNetRate(item);
         final uom = (item['item_uom'] ?? '').toString();
-        final int stock = _asInt(item['item_qty']);
+        final stock = asDouble(item['item_qty']);
 
         return ShopItemCard(
           item: item,

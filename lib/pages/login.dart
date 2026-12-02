@@ -4,6 +4,7 @@ import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/helper/device_id.dart';
 import 'package:ezbiz/pages/welcome.dart';
 import 'package:ezbiz/services/api_client.dart';
+import 'package:ezbiz/billing/company.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -578,6 +579,8 @@ class _SignUpScreenState extends State<SignUpScreen>
         await prefs.setString('user_id', user['user_id']?.toString() ?? '');
         await prefs.setString('user_name', user['user_name']?.toString() ?? '');
         await prefs.setString('user_type', user['user_type']?.toString() ?? '');
+        // Billing mode: modules and print details (absent on older servers).
+        await CompanyInfo.saveFromLogin(data['company']);
 
         if (!mounted) return;
         Navigator.pushReplacement(

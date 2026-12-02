@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ezbiz/helper/helper.dart';
 import 'package:ezbiz/helper/num_parse.dart';
+import 'package:ezbiz/billing/company.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
 import 'dart:async';
@@ -52,6 +53,10 @@ class _UserDataPageState extends State<UserDataPage>
 
   int get _filteredResultsCount => _serverTotal ?? _users.length;
 
+  // Billing mode: the company's modules decide which buttons Home shows.
+  CompanyInfo _company = CompanyInfo.ordersOnly;
+  bool _billMode = false;
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +76,13 @@ class _UserDataPageState extends State<UserDataPage>
   }
 
   Future<void> _loadCompCodeAndFetchData() async {
+    final company = await CompanyInfo.load();
+    if (mounted) {
+      setState(() {
+        _company = company;
+        _billMode = !company.hasOrders && company.hasBills;
+      });
+    }
     final prefs = await SharedPreferences.getInstance();
     _compCode = prefs.getString('comp_code');
 
@@ -249,6 +261,47 @@ class _UserDataPageState extends State<UserDataPage>
     super.dispose();
   }
 
+  Widget _modeButtons() {
+    Widget button(String label, bool bill, IconData icon) {
+      final selected = _billMode == bill;
+      return Expanded(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4.w),
+          child: ElevatedButton.icon(
+            key: Key(bill ? 'mode-bill' : 'mode-order'),
+            onPressed: () => setState(() => _billMode = bill),
+            icon: Icon(icon, size: 18),
+            label: Text(label),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: selected ? const Color(0xFF6C63FF) : Colors.white,
+              foregroundColor: selected ? Colors.white : const Color(0xFF6C63FF),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            if (_company.hasOrders) button('New Order', false, Icons.shopping_cart_outlined),
+            button('New Bill', true, Icons.receipt_long_outlined),
+          ]),
+          Padding(
+            padding: EdgeInsets.only(top: 4.h, left: 4.w),
+            child: Text(
+              _billMode ? 'Tap a customer to start a bill' : 'Tap a customer to start an order',
+              style: TextStyle(fontSize: 12.sp, color: Colors.black54),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -264,6 +317,7 @@ class _UserDataPageState extends State<UserDataPage>
             onCustomerCreated: () async {
               await _refreshAndFetchFirstPage(); // ✅ reload page 1
             },
+            showBills: _company.hasBills,
           ),
 
           // UserHeader (search) and chrome are always in the tree so the
@@ -288,6 +342,9 @@ class _UserDataPageState extends State<UserDataPage>
                         onLogoutPressed:
                             () => showLogoutConfirmationDialog(context),
                       ),
+                      // Billing mode only: choose what tapping a customer starts.
+                      // Orders-only companies see Home exactly as before.
+                      if (_company.hasBills) _modeButtons(),
                       SizedBox(height: 16.h),
                       AreaSearchDropdown(
                         areas: _areas,
@@ -370,6 +427,7 @@ class _UserDataPageState extends State<UserDataPage>
                                       users: _users,
                                       searchName: '',
                                       selectedArea: 'All',
+                                      billMode: _billMode,
                                     ),
                                   ),
                                   ),

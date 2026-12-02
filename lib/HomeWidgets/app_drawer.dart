@@ -4,6 +4,8 @@
 import 'package:ezbiz/pages/create_cus.dart';
 import 'package:ezbiz/pages/order_history.dart';
 import 'package:ezbiz/pages/stock.dart';
+import 'package:ezbiz/pages/bill_history_page.dart';
+import 'package:ezbiz/pages/bill_settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,10 +13,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppDrawer extends StatelessWidget {
   final VoidCallback onLogoutTap;
  final Future<void> Function()? onCustomerCreated; 
+  /// Billing mode: adds Bills history and Settings (logo, paper width).
+  final bool showBills;
   const AppDrawer({
     Key? key,
     required this.onLogoutTap,
      this.onCustomerCreated,
+    this.showBills = false,
   }) : super(key: key);
 
   @override
@@ -149,6 +154,26 @@ class AppDrawer extends StatelessWidget {
   },
 ),
 
+                if (showBills) ...[
+                  _buildDrawerItem(
+                    icon: Icons.receipt_rounded,
+                    title: 'Bills',
+                    subtitle: 'View and reprint bills',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const BillHistoryPage()));
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.settings_rounded,
+                    title: 'Settings',
+                    subtitle: 'Bill logo and paper width',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const BillSettingsPage()));
+                    },
+                  ),
+                ],
                 _buildDrawerItem(
   icon: Icons.inventory_rounded,
   title: 'Stock',

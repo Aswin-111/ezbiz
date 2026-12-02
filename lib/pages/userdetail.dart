@@ -14,6 +14,10 @@ import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/models/shop_details_response.dart';
 import 'package:ezbiz/services/api_client.dart';
 import 'package:ezbiz/services/order_submitter.dart';
+import 'package:ezbiz/billing/bill_submitter.dart';
+import 'package:ezbiz/billing/payment.dart';
+import 'package:ezbiz/billing/payment_sheet.dart';
+import 'package:ezbiz/pages/bill_view_page.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
 import 'package:flutter/foundation.dart';
 import 'package:ezbiz/helper/num_parse.dart';
@@ -26,6 +30,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ezbiz/pages/order_pdf.dart';
 import 'package:intl/intl.dart';
 
+/// Shown before a bill is saved (owner requirement).
+const kBillConfirmText = "Bills can't be edited after saving. Save this bill?";
+
 class UserDetailsPage extends StatefulWidget {
   final Map<String, dynamic> userData;
   final String compCode;
@@ -34,12 +41,17 @@ class UserDetailsPage extends StatefulWidget {
   /// Optional for tests; defaults to [ApiClient.shared].
   final ApiClient? api;
 
+  /// New Bill instead of New Order (billing mode): same catalogue, cart,
+  /// pricing and dialogs; only the final step saves a bill.
+  final bool billMode;
+
   const UserDetailsPage({
     super.key,
     required this.userData,
     required this.compCode,
     required this.custType,
     this.api,
+    this.billMode = false,
   });
 
   @override
@@ -72,6 +84,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   bool _isGeneratingBill = false;
   late final ApiClient _api = widget.api ?? ApiClient.shared;
   late final OrderSubmitter _submitter = OrderSubmitter(_api);
+  late final BillSubmitter _billSubmitter = BillSubmitter(_api);
+  PaymentChoice? _pendingPayment; // reused by Retry with the same client_bill_id
   ScaffoldMessengerState? _messenger;
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _retrySnackBar;
   bool _showShopDetails = false;
@@ -118,7 +132,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
       _limit = computeInitialLimit();
       attachResponsivePageSize();
       _fetchPage(page: 1);
-      _offerDraftRestore();
+      // Order drafts (saved on 401) never restore into a bill.
+      if (!widget.billMode) _offerDraftRestore();
     });
   }
 
@@ -360,7 +375,104 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     }
   }
 
-  void _showRetrySnackBar(String message) {
+  // ==================== BILL (billing mode) ====================
+
+  /// Old balance as the server will compute it: display_balance when sent,
+  /// else the synced balance.
+  int get _oldBalancePaise => toPaise(
+    asDouble(widget.userData['display_balance'] ?? widget.userData['old_bal']),
+  );
+
+  Future<void> _saveBill() async {
+    if (!mounted || _isGeneratingBill || _billSubmitter.isSending) return;
+    if (_addedItems.isEmpty) {
+      _showErrorSnackBar('Add at least one item');
+      return;
+    }
+    // A retry reuses the payment already chosen (and the same client_bill_id).
+    var payment = _pendingPayment;
+    if (payment == null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder:
+            (ctx) => AlertDialog(
+              title: const Text('Save bill?'),
+              content: const Text(kBillConfirmText),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+      );
+      if (ok != true || !mounted) return;
+      payment = await showPaymentSheet(
+        context,
+        totalPaise: cartTotalPaise(_addedItems),
+        oldBalancePaise: _oldBalancePaise,
+      );
+      if (payment == null || !mounted) return;
+      _pendingPayment = payment;
+    }
+    await _submitBill(payment);
+  }
+
+  Future<void> _submitBill(PaymentChoice payment) async {
+    setState(() => _isGeneratingBill = true);
+    try {
+      final customer = {
+        'code': _custCode,
+        'name': asText(widget.userData['cust_name']),
+        'phone': asText(widget.userData['cust_phone']),
+        'address': asText(widget.userData['cust_address']),
+        'area': asText(widget.userData['cust_area']),
+        'type': asText(widget.userData['cust_type'], fallback: widget.custType),
+      };
+      final result = await _billSubmitter.submit({
+        'customer': customer,
+        'order_details': orderDetailsPayload(_addedItems),
+        'payment': {
+          'mode': payment.mode.code,
+          'amount_received': fromPaise(payment.receivedPaise),
+        },
+      });
+      if (!mounted) return;
+      switch (result.status) {
+        case BillSubmitStatus.success:
+          final decoded = jsonDecode(result.response!.body);
+          final data = decoded is Map ? decoded : const {};
+          final bill = data['bill'] is Map ? Map<String, dynamic>.from(data['bill'] as Map) : <String, dynamic>{};
+          final items = data['items'] is List ? data['items'] as List : const [];
+          // Only now is the bill done: clear the cart and forget the key.
+          setState(() => _addedItems.clear());
+          _billSubmitter.markCompleted();
+          _pendingPayment = null;
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => BillViewPage(bill: bill, items: items, justSaved: true)),
+          );
+        case BillSubmitStatus.retryable:
+          _showRetrySnackBar(result.message ?? kCantReachServer, onRetry: _saveBill);
+        case BillSubmitStatus.rejected:
+          _pendingPayment = null; // the next Save asks again
+          _showErrorSnackBar(result.message ?? 'Bill not saved');
+        case BillSubmitStatus.busy:
+        case BillSubmitStatus.unauthorized:
+          break;
+      }
+    } catch (error) {
+      if (mounted) _showErrorSnackBar('Error saving bill: $error');
+    } finally {
+      if (mounted) setState(() => _isGeneratingBill = false);
+    }
+  }
+
+  void _showRetrySnackBar(String message, {VoidCallback? onRetry}) {
     final messenger = ScaffoldMessenger.of(context);
     // Make the Retry SnackBar the current one so dispose can hide it.
     messenger.clearSnackBars();
@@ -374,7 +486,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           label: 'Retry',
           textColor: Colors.white,
           onPressed: () {
-            if (mounted) _placeOrderAndGetPdf();
+            if (mounted) (onRetry ?? _placeOrderAndGetPdf)();
           },
         ),
       ),
@@ -468,6 +580,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     Map<String, dynamic> newItem,
   ) {
     _submitter.cartChanged();
+    _billSubmitter.cartChanged();
+    _pendingPayment = null;
     setState(() {
       final index = _addedItems.indexWhere(
         (element) => element['item_code'] == oldItem['item_code'],
@@ -482,6 +596,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
   void _deleteItem(Map<String, dynamic> item) {
     _submitter.cartChanged();
+    _billSubmitter.cartChanged();
+    _pendingPayment = null;
     setState(() {
       _addedItems.removeWhere(
         (element) => element['item_code'] == item['item_code'],
@@ -653,7 +769,9 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         },
       ),
       title: Text(
-        asText(widget.userData['cust_name'], fallback: 'Customer Details'),
+        widget.billMode
+            ? 'New Bill · ${asText(widget.userData['cust_name'], fallback: 'Customer')}'
+            : asText(widget.userData['cust_name'], fallback: 'Customer Details'),
         style: const TextStyle(
           color: Colors.black,
           fontSize: 18,
@@ -723,7 +841,11 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         if (!_showShopDetails && _addedItems.isNotEmpty)
           CheckoutBar(
             total: _calculateTotal(),
-            onPressed: _isGeneratingBill ? null : _placeOrderAndGetPdf,
+            title: widget.billMode ? 'Save Bill' : 'Generate Bill',
+            onPressed:
+                _isGeneratingBill
+                    ? null
+                    : (widget.billMode ? _saveBill : _placeOrderAndGetPdf),
           ),
       ],
     );
@@ -792,7 +914,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         final item = _filteredDetails[index];
         final rate = _getItemNetRate(item);
         final uom = (item['item_uom'] ?? '').toString();
-        final stock = asDouble(item['item_qty']);
+        // Billing mode: stock minus bills not yet in the billing software.
+        final stock = asDouble(item['display_stock'] ?? item['item_qty']);
 
         return ShopItemCard(
           item: item,

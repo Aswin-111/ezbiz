@@ -10,12 +10,15 @@ class CustomerList extends StatelessWidget {
   final List<dynamic> users;
   final String searchName;
   final String? selectedArea;
+  /// Tapping a customer starts a bill instead of an order (billing mode).
+  final bool billMode;
 
   const CustomerList({
     Key? key,
     required this.users,
     required this.searchName,
     required this.selectedArea,
+    this.billMode = false,
   }) : super(key: key);
 
   @override
@@ -67,6 +70,7 @@ class CustomerList extends StatelessWidget {
                       userData: user,
                       compCode: compCode,
                       custType: (user['cust_type'] ?? '').toString(),
+                      billMode: billMode,
                     ),
                   ),
                 );
@@ -179,6 +183,15 @@ class CustomerList extends StatelessWidget {
                               ),
                             ],
                           ),
+                          // Balance incl. bills not yet in the billing software (new servers).
+                          if (user is Map && user.containsKey('display_balance'))
+                            Padding(
+                              padding: EdgeInsets.only(top: 4.h),
+                              child: Text(
+                                'Balance ₹${asDouble(user['display_balance']).toStringAsFixed(2)}',
+                                style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w600, color: Colors.grey[800]),
+                              ),
+                            ),
                         ],
                       ),
                     ),

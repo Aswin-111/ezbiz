@@ -321,7 +321,8 @@ class _StockPageState extends State<StockPage>
         final item = _filteredItems[index];
         final rate = _getItemRate(item);
         final uom = (item['item_uom'] ?? '').toString();
-        final stock = asDouble(item['item_qty']);
+        // Billing mode: stock minus bills not yet in the billing software.
+        final stock = asDouble(item['display_stock'] ?? item['item_qty']);
 
         return ShopItemCard(
           item: item,

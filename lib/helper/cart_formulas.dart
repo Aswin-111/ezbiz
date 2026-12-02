@@ -121,7 +121,8 @@ Map<String, String> cartDialogTexts(Map<String, dynamic> item, String custType) 
     rate = netRateToRate(netrate, tax);
   }
   return {
-    'stock': qtyText(item['item_qty']), // display only; may be fractional
+    // Display only; may be fractional. display_stock (billing mode) when sent.
+    'stock': qtyText(item['display_stock'] ?? item['item_qty']),
     'mrp': _toDouble(item['item_mrp']).toStringAsFixed(2),
     'tax': tax.toStringAsFixed(2),
     'rate': rate.toStringAsFixed(2),

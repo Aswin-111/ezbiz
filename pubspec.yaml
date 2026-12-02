@@ -50,6 +50,10 @@ dependencies:
   # Gradle plugin 8.9.1+; this project builds with AGP 8.7.
   image_picker_android: 0.8.13+5
   image: ">=4.5.4 <4.11.0" # 4.11 needs archive >=4.1, which pdf does not allow
+  print_bluetooth_thermal: 1.2.1
+  # 13.x pulls permission_handler_android 14, whose Kotlin build script needs newer
+  # tooling than AGP 8.7.
+  permission_handler: ">=12.0.1 <13.0.0"
 
 dev_dependencies:
   flutter_test:

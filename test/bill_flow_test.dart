@@ -195,8 +195,7 @@ void main() {
       expect((body['order_details'] as List).single['subtotal'], 118.0);
       expect(find.byType(BillViewPage), findsOneWidget);
       expect(find.text('Share PDF'), findsOneWidget);
-      expect(t.widget<OutlinedButton>(find.byKey(const Key('bill-print'))).onPressed, isNull);
-      expect(find.text('Set up a printer in Settings'), findsOneWidget);
+      expect(find.byKey(const Key('bill-print')), findsOneWidget); // Stage 3: Print is live (printing_test.dart)
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
       expect(find.text('Save Bill'), findsNothing, reason: 'cart cleared after success');

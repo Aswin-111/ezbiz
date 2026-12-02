@@ -8,6 +8,10 @@ import 'package:ezbiz/billing/bill_pdf.dart';
 import 'package:ezbiz/billing/bill_preview.dart';
 import 'package:ezbiz/billing/device_settings.dart';
 import 'package:ezbiz/helper/num_parse.dart';
+import 'package:ezbiz/pages/bill_settings_page.dart';
+import 'package:ezbiz/printing/bill_printer.dart';
+import 'package:ezbiz/printing/printer_settings.dart';
+import 'package:ezbiz/printing/printer_transport.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -22,13 +26,15 @@ Future<void> sharePdfFile(Uint8List pdf, String fileName) async {
 }
 
 class BillViewPage extends StatefulWidget {
-  const BillViewPage({super.key, required this.bill, required this.items, this.justSaved = false, this.sharer, this.settings});
+  const BillViewPage({super.key, required this.bill, required this.items, this.justSaved = false, this.sharer, this.settings, this.printer, this.platform});
 
   final Map<String, dynamic> bill;
   final List<dynamic> items;
   final bool justSaved;
   final PdfSharer? sharer;
   final DeviceBillSettings? settings;
+  final PrinterService? printer;
+  final PrinterPlatform? platform;
 
   @override
   State<BillViewPage> createState() => _BillViewPageState();
@@ -37,7 +43,11 @@ class BillViewPage extends StatefulWidget {
 class _BillViewPageState extends State<BillViewPage> {
   BillDocument? _doc;
   bool _sharing = false;
+  bool _printing = false;
+  Uint8List? _logo;
   late final DeviceBillSettings _settings = widget.settings ?? DeviceBillSettings();
+  late final PrinterService _printer = widget.printer ?? PrinterService();
+  late final PrinterPlatform _platform = widget.platform ?? const DevicePrinterPlatform();
 
   @override
   void initState() {
@@ -53,7 +63,81 @@ class _BillViewPageState extends State<BillViewPage> {
       mm = await _settings.paperMm();
     } catch (_) {}
     if (!mounted) return;
-    setState(() => _doc = buildBillDocument(widget.bill, widget.items, logo: logo, paperMm: mm));
+    setState(() {
+      _logo = logo;
+      _doc = buildBillDocument(widget.bill, widget.items, logo: logo, paperMm: mm);
+    });
+  }
+
+  Future<void> _openPrinterSetup() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => BillSettingsPage(settings: widget.settings, printer: widget.printer, platform: widget.platform)),
+    );
+    await _build(); // paper width or logo may have changed
+  }
+
+  Future<int?> _askCopies() {
+    var copies = 1;
+    return showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Print bill'),
+          content: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Text('Copies'),
+            IconButton(key: const Key('copies-minus'), onPressed: copies > 1 ? () => setD(() => copies--) : null, icon: const Icon(Icons.remove)),
+            Text('$copies', key: const Key('copies-value'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            IconButton(key: const Key('copies-plus'), onPressed: copies < 5 ? () => setD(() => copies++) : null, icon: const Icon(Icons.add)),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(key: const Key('copies-print'), onPressed: () => Navigator.pop(ctx, copies), child: const Text('Print')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _print({int? copies}) async {
+    if (_printing) return;
+    final s = await PrinterSettings.load();
+    if (!mounted) return;
+    if (!s.isConfigured) {
+      await _openPrinterSetup();
+      return;
+    }
+    final n = copies ?? await _askCopies();
+    if (n == null || !mounted) return;
+    if (s.connection == PrinterConnection.bluetooth && !await _platform.ensureBluetoothPermission()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(kBluetoothPermissionReason)));
+      return;
+    }
+    setState(() => _printing = true);
+    try {
+      // Same document as the PDF, laid out for this printer's width.
+      final doc = buildBillDocument(widget.bill, widget.items, logo: _logo, paperMm: s.paperMm);
+      final bytes = await renderBillBytes(doc, s);
+      // Every copy is identical (no "Duplicate" heading).
+      await _printer.printJobs(s, List.filled(n, bytes));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(n == 1 ? 'Printed' : 'Printed $n copies')));
+      }
+    } on PrintFailure catch (e) {
+      if (mounted) _failed(e.message, n);
+    } catch (e) {
+      if (mounted) _failed('Printing failed: $e', n);
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  void _failed(String message, int copies) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('$message The bill is saved; you can print it again any time.'),
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(label: 'Retry', onPressed: () => _print(copies: copies)),
+    ));
   }
 
   String get _fileName => 'Bill_${asText(widget.bill['bill_no']).replaceAll(RegExp(r'[^A-Za-z0-9-]'), '_')}.pdf';
@@ -107,14 +191,15 @@ class _BillViewPageState extends State<BillViewPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
-                  child: Tooltip(
-                    message: 'Set up a printer in Settings',
-                    child: OutlinedButton(key: Key('bill-print'), onPressed: null, child: Text('Print')),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('bill-print'),
+                    onPressed: doc == null || _printing ? null : () => _print(),
+                    icon: const Icon(Icons.print),
+                    label: const Text('Print'),
                   ),
                 ),
               ]),
-              const Text('Set up a printer in Settings', style: TextStyle(fontSize: 12, color: Colors.black54)),
               const SizedBox(height: 6),
               SizedBox(
                 width: double.infinity,

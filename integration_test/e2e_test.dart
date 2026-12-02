@@ -288,17 +288,23 @@ Future<void> addItem(WidgetTester t, Map<String, dynamic> item, {required String
   await waitFor(t, dialogField('Quantity'), what: 'item dialog');
   if (disc != null) await typeField(t, 'Discount', disc);
   await typeField(t, 'Quantity', qty);
-  await tap(t, find.widgetWithText(ElevatedButton, 'Add'));
-  clearSnackBars(t);
+  await tapAdd(t);
   await settle(t);
+}
+
+/// The item dialog's Add, then wait until the dialog has really closed.
+Future<void> tapAdd(WidgetTester t) async {
+  await tap(t, find.widgetWithText(ElevatedButton, 'Add'));
+  await waitGone(t, dialogField('Quantity'));
+  clearSnackBars(t);
+  await settle(t, 200);
 }
 
 Future<void> setQtyInCart(WidgetTester t, String code, String qty) async {
   await tap(t, find.descendant(of: cartCard(code), matching: find.byIcon(Icons.edit_outlined)));
   await waitFor(t, dialogField('Quantity'), what: 'item dialog (reopen)');
   await typeField(t, 'Quantity', qty);
-  await tap(t, find.widgetWithText(ElevatedButton, 'Add'));
-  clearSnackBars(t);
+  await tapAdd(t);
   await settle(t);
 }
 
@@ -319,7 +325,10 @@ Future<void> flowItems(WidgetTester t) async {
   final serverTotal = (first['total'] as num?)?.toInt();
   final seen = <String, Map<String, dynamic>>{};
   var dups = 0, badRows = 0, wholesaleRows = 0, wholesaleMissing = 0;
-  final scrollable = find.descendant(of: find.byType(UserDetailsPage), matching: find.byType(Scrollable)).first;
+  // The list that holds the item cards (closest scrollable ancestor), not
+  // the page or the search field.
+  final scrollable = find.ancestor(of: find.byType(ShopItemCard).first, matching: find.byType(Scrollable)).first;
+  final position = t.state<ScrollableState>(scrollable).position;
   final sw = Stopwatch()..start();
   var still = 0;
   var lastSeen = <String>{};
@@ -349,7 +358,7 @@ Future<void> flowItems(WidgetTester t) async {
     final grew = now.difference(lastSeen).isNotEmpty;
     lastSeen = now;
     still = grew ? 0 : still + 1;
-    final pos = t.state<ScrollableState>(scrollable).position;
+    final pos = position;
     pos.jumpTo((pos.pixels + pos.viewportDimension * 0.9).clamp(0, pos.maxScrollExtent));
     await t.pump();
     await wait(still > 0 ? 400 : 60);
@@ -416,7 +425,7 @@ Future<void> flowEdit(WidgetTester t) async {
   Future<void> openEdit() async {
     await goHome(t);
     await openDrawerItem(t, 'Order History');
-    final tile = find.textContaining('$orderNo');
+    final tile = find.text('Order #$orderNo');
     await waitFor(t, tile, what: 'order $orderNo in history');
     await tap(t, tile, ms: 1500);
     await waitFor(t, find.byKey(const Key('order-edit')), what: 'order detail');
@@ -427,8 +436,12 @@ Future<void> flowEdit(WidgetTester t) async {
 
   Future<void> save() async {
     await tap(t, find.descendant(of: find.byType(CheckoutBar), matching: find.byType(ElevatedButton)));
-    await tap(t, find.widgetWithText(ElevatedButton, 'Save'), ms: 2000);
-    await settle(t, 1500);
+    await waitFor(t, find.text('Save changes?'), what: 'save confirmation');
+    await tap(t, find.widgetWithText(ElevatedButton, 'Save'));
+    // Saved: the confirmation is gone and the edit page has closed.
+    await waitGone(t, find.text('Save changes?'));
+    await waitGone(t, cartCard(code), seconds: 30);
+    await settle(t, 500);
   }
 
   await openEdit();
@@ -450,8 +463,7 @@ Future<void> flowEdit(WidgetTester t) async {
   check(f, 're-opened line keeps its discount (15)', discShown == 15, fieldText(t, 'Discount'));
   await shot(t, 'edit_reopened_line');
   await typeField(t, 'Quantity', '2');
-  await tap(t, find.widgetWithText(ElevatedButton, 'Add'));
-  clearSnackBars(t);
+  await tapAdd(t);
   final rate = d(origLine['price']);
   final expected = computeLine(qty: 2, rate: rate, tax: 18, disc: 15).totalPaise;
   final screen = checkoutTotal(t);
@@ -577,8 +589,9 @@ Future<Map<String, dynamic>> makeBill(WidgetTester t, String gst, {required Stri
   check(f, '$mode: display_balance moved by bill − received', newBal == oldBal + expected - rec, 'old ${paiseToFixed(oldBal)} new ${paiseToFixed(newBal)} bill ${paiseToFixed(expected)} rec ${paiseToFixed(rec)}');
   check(f, '$mode: payment sheet new balance = server', shownNew.replaceAll(RegExp(r'[^0-9.\-]'), '') == paiseToFixed(newBal), 'sheet $shownNew');
   if (gst == 'R') {
-    final cgst = p(bill['cgst_amount'] ?? bill['trx_cgst']);
-    check(f, '$mode: R bill has CGST/SGST or IGST tax', find.textContaining('CGST').evaluate().isNotEmpty || find.textContaining('IGST').evaluate().isNotEmpty, 'cgst field $cgst');
+    final kind = '${(bill['tax_summary'] is Map ? bill['tax_summary'] as Map : const {})['kind']}';
+    check(f, '$mode: R bill: server tax kind CGST_SGST (same-state CASH customer)', kind == 'CGST_SGST', kind);
+    check(f, '$mode: R bill shows CGST/SGST on screen', find.textContaining('CGST').evaluate().isNotEmpty && find.textContaining('SGST').evaluate().isNotEmpty);
   }
   if (gst == 'C') {
     check(f, '$mode: C bill shows the composition line', find.textContaining('omposition').evaluate().isNotEmpty);
@@ -617,7 +630,7 @@ Future<void> flowBills(WidgetTester t, String gst) async {
   final credit = await makeBill(t, gst, mode: 'Credit', received: '50');
   check(f, 'bill numbers consecutive', _seq(credit['bill_no'] as String) == _seq(cash['bill_no'] as String) + 1, '${cash['bill_no']} → ${credit['bill_no']}');
   await savePdf(credit, 'bill_${gst}_credit');
-  (report['bills'] ??= <String>[]).addAll([cash['bill_no'], credit['bill_no']]);
+  ((report['bills'] ??= <String>[]) as List<String>).addAll(<String>['${cash['bill_no']}', '${credit['bill_no']}']);
 
   // History → open → reprint.
   await goHome(t);

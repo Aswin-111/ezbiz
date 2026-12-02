@@ -46,6 +46,9 @@ dependencies:
   lottie: ^3.3.2
   pdf: ^3.12.0
   image_picker: ^1.2.4
+  # Newer Android implementations need AndroidX versions that require Android
+  # Gradle plugin 8.9.1+; this project builds with AGP 8.7.
+  image_picker_android: 0.8.13+5
   image: ">=4.5.4 <4.11.0" # 4.11 needs archive >=4.1, which pdf does not allow
 
 dev_dependencies:

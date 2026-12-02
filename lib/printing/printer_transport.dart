@@ -149,6 +149,17 @@ abstract class PrinterPlatform {
   Future<List<PairedPrinter>> pairedPrinters();
 }
 
+/// The runtime permissions printing asks for. On Android 12+ they show the
+/// system prompt. On Android 9–11 permission_handler reports them granted
+/// from the legacy BLUETOOTH permission (declared with maxSdkVersion 30), so
+/// older phones are never blocked.
+const kPrinterPermissions = [Permission.bluetoothConnect, Permission.bluetoothScan];
+
+/// Printing may go ahead only when every requested permission is granted
+/// (or limited). Missing, denied, permanently denied or restricted → no.
+bool bluetoothPermissionsOk(Map<Permission, PermissionStatus> statuses) =>
+    kPrinterPermissions.every((p) => statuses[p]?.isGranted == true || statuses[p]?.isLimited == true);
+
 class DevicePrinterPlatform implements PrinterPlatform {
   const DevicePrinterPlatform();
 
@@ -159,8 +170,8 @@ class DevicePrinterPlatform implements PrinterPlatform {
     // Android 9–11 these report granted (the legacy BLUETOOTH permissions
     // are install-time); location is only needed for discovery, which we
     // don't do — printers are picked from the paired list.
-    final statuses = await [Permission.bluetoothConnect, Permission.bluetoothScan].request();
-    return statuses.values.every((s) => s.isGranted || s.isLimited);
+    final statuses = await kPrinterPermissions.request();
+    return bluetoothPermissionsOk(statuses);
   }
 
   @override

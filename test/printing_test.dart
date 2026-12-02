@@ -15,6 +15,7 @@ import 'package:ezbiz/printing/text_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/bill_fixtures.dart';
@@ -407,4 +408,22 @@ void main() {
       expect(fake.all, one);
     });
   });
+
+  group('Bluetooth permission decision', () {
+    test('both connect and scan must be granted', () {
+      expect(bluetoothPermissionsOk({Permission.bluetoothConnect: PermissionStatus.granted, Permission.bluetoothScan: PermissionStatus.granted}), isTrue);
+      expect(bluetoothPermissionsOk({Permission.bluetoothConnect: PermissionStatus.granted, Permission.bluetoothScan: PermissionStatus.limited}), isTrue);
+      for (final bad in [PermissionStatus.denied, PermissionStatus.permanentlyDenied, PermissionStatus.restricted]) {
+        expect(bluetoothPermissionsOk({Permission.bluetoothConnect: PermissionStatus.granted, Permission.bluetoothScan: bad}), isFalse, reason: '$bad');
+        expect(bluetoothPermissionsOk({Permission.bluetoothConnect: bad, Permission.bluetoothScan: PermissionStatus.granted}), isFalse, reason: '$bad');
+      }
+      expect(bluetoothPermissionsOk({Permission.bluetoothConnect: PermissionStatus.granted}), isFalse); // missing → no
+      expect(bluetoothPermissionsOk({}), isFalse);
+    });
+
+    test('asks exactly for the Android 12+ connect and scan permissions', () {
+      expect(kPrinterPermissions, [Permission.bluetoothConnect, Permission.bluetoothScan]);
+    });
+  });
 }
+

@@ -200,4 +200,24 @@ void main() {
       collectCartLine(item, cartDialogTexts(item, 'R')).keys.toList(),
     );
   });
+
+  test("stock screen: a saved line carries item_price2, so re-opening shows the card's wholesale; other fields unchanged", () {
+    final texts = {'stock': '25', 'mrp': '130', 'tax': '18', 'rate': '100.00', 'qty': '2', 'free': '1', 'discount': '0', 'offer': ''};
+    final line = stockCartLine(item, texts, const []);
+    expect(line['item_price2'], 112);
+    expect(rateText(wholesaleFor(line, const [])), '112.00'); // re-open shows the same as the card
+    // A line whose item had no wholesale on it falls back to the loaded catalogue.
+    final bare = Map<String, dynamic>.from(item)..remove('item_price2');
+    final fromCat = stockCartLine(bare, texts, [item]);
+    expect(fromCat['item_price2'], 112);
+    expect(rateText(wholesaleFor(stockCartLine(bare, texts, const []), const [])), '—');
+    // Everything else is what the stock dialog always saved.
+    final withoutWholesale = Map<String, dynamic>.from(line)..remove('item_price2');
+    expect(withoutWholesale, {
+      'item_code': 'I1', 'item_name': item['item_name'], 'item_uom': 'PCS', 'hsn_code': null, 'item_qty': 25,
+      'item_price1': 100.0, 'item_mrp': 130.0, 'item_tax': 18.0, 'item_disc': 0.0, 'qty': 2, 'free': 1, 'offer': '',
+      'netrate': 118.0, 'subtotal': 236.0,
+    });
+  });
 }
+

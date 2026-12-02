@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ezbiz/helper/money.dart';
-import 'package:ezbiz/helper/cart_formulas.dart' show wholesaleRate, rateText;
+import 'package:ezbiz/helper/cart_formulas.dart' show wholesaleFor, wholesaleRate, rateText, stockCartLine;
 import 'package:ezbiz/DetailWidgets/cart_item_card.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
@@ -371,7 +371,8 @@ class _StockPageState extends State<StockPage>
     return {
       'stock': TextEditingController(text: item['item_qty']?.toString() ?? ''),
       'mrp': TextEditingController(text: item['item_mrp']?.toString() ?? ''),
-      'wholesale': TextEditingController(text: rateText(wholesaleRate(item))), // display only
+      // Display only: the line's own item_price2, else the loaded catalogue's.
+      'wholesale': TextEditingController(text: rateText(wholesaleFor(item, _items))),
       'tax': TextEditingController(text: item['item_tax']?.toString() ?? ''),
       'rate': TextEditingController(text: rate.toStringAsFixed(2)),
       'netrate': TextEditingController(text: netrate.toStringAsFixed(2)),
@@ -417,31 +418,7 @@ class _StockPageState extends State<StockPage>
     Map<String, dynamic> item,
     Map<String, TextEditingController> c,
   ) {
-    final rate = double.tryParse(c['rate']!.text) ?? 0.0;
-    final tax = double.tryParse(c['tax']!.text) ?? 0.0;
-    final discount = double.tryParse(c['discount']!.text) ?? 0.0;
-    final qty = double.tryParse(c['qty']!.text) ?? 1.0;
-
-    final netrate = rate + (rate * tax / 100);
-    final subtotal =
-        computeLine(qty: qty, rate: rate, tax: tax, disc: discount).total;
-
-    return {
-      'item_code': item['item_code'],
-      'item_name': item['item_name'],
-      'item_uom': item['item_uom'],
-      'hsn_code': item['hsn_code'],
-      'item_qty': int.tryParse(c['stock']!.text) ?? 0,
-      'item_price1': rate,
-      'item_mrp': double.tryParse(c['mrp']!.text) ?? 0.0,
-      'item_tax': tax,
-      'item_disc': discount,
-      'qty': int.tryParse(c['qty']!.text) ?? 0,
-      'free': int.tryParse(c['free']!.text) ?? 0,
-      'offer': c['offer']!.text,
-      'netrate': netrate,
-      'subtotal': subtotal,
-    };
+    return stockCartLine(item, c.map((k, v) => MapEntry(k, v.text)), _items);
   }
 
   void _showItemDialog(Map<String, dynamic> item) {

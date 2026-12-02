@@ -161,3 +161,34 @@ Map<String, dynamic> collectCartLine(Map<String, dynamic> item, Map<String, Stri
     'subtotal': computeLine(qty: quantity, rate: rate, tax: tax, disc: discount).total,
   };
 }
+
+/// The line the stock screen's item dialog saves (stock.dart). Same fields
+/// as before, plus the wholesale rate carried for display when the line is
+/// re-opened (item_price2: the item's own, else the loaded catalogue's).
+Map<String, dynamic> stockCartLine(
+  Map<String, dynamic> item,
+  Map<String, String> texts,
+  Iterable<Map<String, dynamic>> catalogue,
+) {
+  final rate = double.tryParse(texts['rate'] ?? '') ?? 0.0;
+  final tax = double.tryParse(texts['tax'] ?? '') ?? 0.0;
+  final discount = double.tryParse(texts['discount'] ?? '') ?? 0.0;
+  final qty = double.tryParse(texts['qty'] ?? '') ?? 1.0;
+  return withWholesale({
+    'item_code': item['item_code'],
+    'item_name': item['item_name'],
+    'item_uom': item['item_uom'],
+    'hsn_code': item['hsn_code'],
+    'item_qty': int.tryParse(texts['stock'] ?? '') ?? 0,
+    'item_price1': rate,
+    'item_mrp': double.tryParse(texts['mrp'] ?? '') ?? 0.0,
+    'item_tax': tax,
+    'item_disc': discount,
+    'qty': int.tryParse(texts['qty'] ?? '') ?? 0,
+    'free': int.tryParse(texts['free'] ?? '') ?? 0,
+    'offer': texts['offer'] ?? '',
+    'netrate': rate + (rate * tax / 100),
+    'subtotal': computeLine(qty: qty, rate: rate, tax: tax, disc: discount).total,
+  }, wholesaleFor(item, catalogue));
+}
+

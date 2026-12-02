@@ -70,9 +70,11 @@ Future<Uint8List> imageSample(PrinterSettings s) async {
 }
 
 Uint8List cutTest(PrinterSettings s) {
+  // Short lines: they must fit the narrowest setting (24 characters).
   final p = EscPos()..init();
-  p.line('Cut test: ${s.cut.name}, ${s.feedLines} blank lines before the cut');
-  p.line('The paper should cut below this line.');
+  p.line('Cut test: ${s.cut.name}');
+  p.line('${s.feedLines} blank lines, then cut');
+  p.line('Paper should cut below.');
   return _end(p, s).bytes;
 }
 
@@ -104,7 +106,7 @@ Future<Uint8List> sampleBill(PrinterSettings s, String gstType, {Uint8List? logo
             'kind': 'CGST_SGST',
             'rates': [
               {'rate': 5, 'taxable': 16.88, 'cgst': 0.42, 'sgst': 0.42, 'cgst_paise': 42, 'sgst_paise': 42},
-              {'rate': 18, 'taxable': 200, 'cgst': 18.01, 'sgst': 18, 'cgst_paise': 1801, 'sgst_paise': 1800},
+              {'rate': 18, 'taxable': 200, 'cgst': 18, 'sgst': 18, 'cgst_paise': 1800, 'sgst_paise': 1800},
             ],
           }
         : {'kind': 'NONE', 'rates': []},

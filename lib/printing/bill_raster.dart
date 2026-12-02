@@ -1,6 +1,7 @@
 // Image-mode printing: paints a BillDocument (or one text line) with the
 // bundled Roboto font, so "₹" and any script print exactly as on screen,
 // then converts it to a strictly 1-bit image for the printer.
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:ezbiz/billing/bill_document.dart';
@@ -36,6 +37,20 @@ TextPainter _tp(String text, double size, {bool bold = false, TextAlign align = 
   );
   tp.layout(minWidth: width ?? 0, maxWidth: width ?? double.infinity);
   return tp;
+}
+
+Future<ui.Image> _monoToImage(Mono m) {
+  final rgba = Uint8List(m.width * m.height * 4);
+  for (var i = 0; i < m.dots.length; i++) {
+    final v = m.dots[i] ? 0 : 255;
+    rgba[i * 4] = v;
+    rgba[i * 4 + 1] = v;
+    rgba[i * 4 + 2] = v;
+    rgba[i * 4 + 3] = 255;
+  }
+  final done = Completer<ui.Image>();
+  ui.decodeImageFromPixels(rgba, m.width, m.height, ui.PixelFormat.rgba8888, done.complete);
+  return done.future;
 }
 
 Future<img.Image> _toImage(List<_Op> ops, int width) async {
@@ -92,13 +107,14 @@ Future<Mono> renderBillImage(BillDocument doc, {required int dots}) async {
   for (final b in doc.blocks) {
     switch (b) {
       case LogoBlock(:final bytes):
-        final codec = await ui.instantiateImageCodec(bytes);
-        final frame = await codec.getNextFrame();
-        final im = frame.image;
-        final scale = im.width > dots ? dots / im.width : 1.0;
-        final dw = im.width * scale, dh = im.height * scale;
+        // Dithered at its printed size first (like text mode's logo): the
+        // whole bill is thresholded below, which would drop every mid-grey.
+        final decoded = img.decodeImage(bytes);
+        if (decoded == null) break;
+        final im = await _monoToImage(Mono.from(decoded, maxWidth: dots, dither: true));
+        final dw = im.width.toDouble(), dh = im.height.toDouble();
         ops.add(_Op(dh + base / 2, (c, y) {
-          c.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), Rect.fromLTWH((w - dw) / 2, y, dw, dh), Paint());
+          c.drawImage(im, Offset(((w - dw) / 2).floorToDouble(), y.floorToDouble()), Paint()..filterQuality = FilterQuality.none);
         }));
       case TextBlock(:final text, :final align, :final bold, :final large):
         final tp = _tp(text, large ? base * 1.4 : base,

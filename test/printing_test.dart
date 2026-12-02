@@ -425,5 +425,42 @@ void main() {
       expect(kPrinterPermissions, [Permission.bluetoothConnect, Permission.bluetoothScan]);
     });
   });
-}
 
+  group('fake-printer findings (E2E run)', () {
+    test('sample tax invoice: tax rows add up to tax_paise, taxable + tax = total', () {
+      final (bill, _) = sampleBillData('R');
+      final rows = ((bill['tax_summary'] as Map)['rates'] as List).cast<Map>();
+      final rowTax = rows.fold<int>(0, (a, r) => a + (r['cgst_paise'] as int) + (r['sgst_paise'] as int));
+      expect(rowTax, bill['tax_paise']);
+      expect((bill['taxable_paise'] as int) + (bill['tax_paise'] as int), (bill['trx_total'] as num) * 100);
+    });
+
+    test('cut test fits the narrowest paper setting (24 characters)', () {
+      for (final cpl in [24, 32, 48]) {
+        for (final feed in [0, 10]) {
+          final bytes = cutTest(PrinterSettings(charsPerLine: cpl, dots: 384, address: 'AA', feedLines: feed, cut: PaperCut.partial));
+          final lines = String.fromCharCodes(bytes).split('\n').map((l) => l.replaceAll(RegExp(r'[^\x20-\x7E]'), '')).where((l) => l.isNotEmpty);
+          for (final l in lines) {
+            expect(l.length, lessThanOrEqualTo(24), reason: '"$l" (cpl $cpl)');
+          }
+        }
+      }
+    });
+
+    testWidgets('image mode keeps a grey logo as dithered dots (not all white)', (t) async {
+      final grey = img.Image(width: 200, height: 60);
+      img.fill(grey, color: img.ColorRgb8(150, 150, 150));
+      final doc = BillDocument(blocks: [LogoBlock(Uint8List.fromList(img.encodePng(grey)))], paperMm: 80, title: '', billNo: '');
+      final mono = (await t.runAsync(() => renderBillImage(doc, dots: 576)))!;
+      var black = 0, total = 0;
+      for (var y = 0; y < 60; y++) {
+        for (var x = 188; x < 388; x++) {
+          total++;
+          if (mono.black(x, y)) black++;
+        }
+      }
+      // Luminance 150 → about 41 % black after dithering; a threshold gives 0 %.
+      expect(black / total, inInclusiveRange(0.25, 0.6));
+    });
+  });
+}

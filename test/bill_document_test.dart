@@ -90,6 +90,26 @@ void main() {
     });
   });
 
+  group('customer GSTIN', () {
+    List<String> gstinLines(Map<String, dynamic> bill) => buildBillDocument(bill, billItems())
+        .blocks
+        .whereType<KeyValueBlock>()
+        .where((k) => k.label == 'GSTIN:')
+        .map((k) => k.value)
+        .toList();
+    Map<String, dynamic> withCustGstin(String g) {
+      final b = billR();
+      return {...b, 'customer': {...(b['customer'] as Map), 'gstin': g}};
+    }
+
+    test('a valid GSTIN is printed; placeholders and typos are not', () {
+      expect(gstinLines(withCustGstin('29aagcb7383j1z4')), ['29AAGCB7383J1Z4']);
+      for (final bad in ['', 'NA', 'XXX', '29AAGCB7383J', '29AAGCB7383J1Z', 'APDPK7703E1ZC1']) {
+        expect(gstinLines(withCustGstin(bad)), isEmpty, reason: bad);
+      }
+    });
+  });
+
   group('PDF', () {
     for (final mm in [58, 80]) {
       test('$mm mm: non-empty PDF whose metadata carries the title and bill number', () async {

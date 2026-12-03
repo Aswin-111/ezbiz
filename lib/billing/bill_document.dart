@@ -118,6 +118,11 @@ String _payLabel(String mode) => switch (mode.toUpperCase()) {
 Map<String, dynamic> _map(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
 /// Builds the document from GET /bills/:id or POST /bills JSON ({bill, items}).
+/// GSTIN shape (2-digit state, PAN, entity, Z, check). The server already
+/// checks the check character and sends "" for an invalid customer GSTIN;
+/// this keeps placeholders and typos off the bill if one ever arrives.
+bool looksLikeGstin(String v) => RegExp(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$').hasMatch(v);
+
 BillDocument buildBillDocument(Map<String, dynamic> bill, List<dynamic> items, {Uint8List? logo, int paperMm = 80}) {
   final gst = asText(bill['gst_type']).toUpperCase();
   final isR = gst == 'R';
@@ -148,7 +153,8 @@ BillDocument buildBillDocument(Map<String, dynamic> bill, List<dynamic> items, {
   final custName = asText(customer['name']);
   if (custName.isNotEmpty) b.add(KeyValueBlock('Customer:', custName));
   if (asText(customer['address']).isNotEmpty) b.add(WrappedTextBlock(asText(customer['address'])));
-  if (asText(customer['gstin']).isNotEmpty && gst != 'N') b.add(KeyValueBlock('GSTIN:', asText(customer['gstin'])));
+  final custGstin = asText(customer['gstin']).toUpperCase();
+  if (looksLikeGstin(custGstin) && gst != 'N') b.add(KeyValueBlock('GSTIN:', custGstin));
   if (isR) {
     final pos = _map(bill['place_of_supply']);
     if (asText(pos['name']).isNotEmpty) {

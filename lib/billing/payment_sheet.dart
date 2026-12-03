@@ -55,7 +55,8 @@ class _PaymentSheetState extends State<PaymentSheet> {
             Text('₹${paiseToFixed(paise)}', key: key, style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
           ]),
         );
-    return Padding(
+    // Scrolls when the keyboard (amount field) leaves less room than the sheet.
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,

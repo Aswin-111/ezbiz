@@ -43,7 +43,9 @@ import 'package:ezbiz/pages/order_pdf.dart';
 import 'package:ezbiz/pages/userdetail.dart';
 import 'package:ezbiz/printing/printer_settings.dart';
 import 'package:ezbiz/services/api_client.dart';
+import 'package:ezbiz/widgets/list_loading.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:integration_test/integration_test.dart';
@@ -226,7 +228,10 @@ Future<String?> startAndLogin(WidgetTester t) async {
     await t.enterText(fields.at(1), password);
     await t.pump();
     await shot(t, 'login');
-    await t.tap(login);
+    // Close the keyboard first (as a rep would): it can cover the button.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(t, 300);
+    await tap(t, login);
     final refused = find.text('Your device ID');
     await waitFor(t, find.byWidgetPredicate((w) => w is Text && (w.data == 'Your device ID' || w.data == 'Start Ordering')).hitTestable(), what: 'login result');
     await settle(t, 600);
@@ -330,40 +335,89 @@ Future<void> flowItems(WidgetTester t) async {
   final scrollable = find.ancestor(of: find.byType(ShopItemCard).first, matching: find.byType(Scrollable)).first;
   final position = t.state<ScrollableState>(scrollable).position;
   final sw = Stopwatch()..start();
-  var still = 0;
+  // Timings for the slow-scroll question: time per 100 rows, how long each
+  // page load shows the app's spinner, and frame build times by position.
+  final per100 = <int>[];
+  var last100At = 0;
+  final pageMs = <List<int>>[]; // [rows seen when it started, ms]
+  final frames = <List<int>>[]; // [rows seen, build µs]
+  void onTimings(List<FrameTiming> ts) {
+    for (final ft in ts) {
+      frames.add([seen.length, ft.buildDuration.inMicroseconds]);
+    }
+  }
+  SchedulerBinding.instance.addTimingsCallback(onTimings);
+  final spinner = find.byType(PageLoadingIndicator);
   var lastSeen = <String>{};
-  while (still < 12 && sw.elapsed < const Duration(minutes: 8)) {
-    final cards = t.widgetList<ShopItemCard>(find.byType(ShopItemCard)).toList();
-    final now = <String>{};
-    for (final c in cards) {
-      final code = '${c.item['item_code']}';
-      now.add(code);
-      if (lastSeen.contains(code)) continue; // still on screen from the last step
-      if (seen.containsKey(code)) {
-        dups++;
+  var endChecks = 0;
+  try {
+    // Stop when the list is at its end and the app starts no further page
+    // (its listener requests one as soon as the end is near, and shows
+    // PageLoadingIndicator). The cap only guards against a hang.
+    while (sw.elapsed < const Duration(minutes: 20)) {
+      final cards = t.widgetList<ShopItemCard>(find.byType(ShopItemCard)).toList();
+      final now = <String>{};
+      for (final c in cards) {
+        final code = '${c.item['item_code']}';
+        now.add(code);
+        if (lastSeen.contains(code)) continue; // still on screen from the last step
+        if (seen.containsKey(code)) {
+          dups++;
+          continue;
+        }
+        seen[code] = c.item;
+        if (seen.length % 100 == 0) {
+          per100.add(sw.elapsedMilliseconds - last100At);
+          last100At = sw.elapsedMilliseconds;
+        }
+        final name = '${c.item['item_name'] ?? ''}'.trim();
+        if (name.isEmpty || !c.rate.isFinite || c.rate < 0) badRows++;
+        final w2 = d(c.item['item_price2']);
+        if (w2 > 0) {
+          wholesaleRows++;
+          if (c.wholesale == null) wholesaleMissing++;
+        }
+        if (taxItem == null && d(c.item['item_tax']) == 18 && d(c.item['item_price1']) > 50 && d(c.item['item_price2']) <= 0) {
+          taxItem = Map<String, dynamic>.from(c.item);
+        }
+      }
+      lastSeen = now;
+      if (spinner.evaluate().isNotEmpty) {
+        final rowsAt = seen.length;
+        final t0 = sw.elapsedMilliseconds;
+        await waitGone(t, spinner, seconds: 60);
+        pageMs.add([rowsAt, sw.elapsedMilliseconds - t0]);
+        endChecks = 0;
         continue;
       }
-      seen[code] = c.item;
-      final name = '${c.item['item_name'] ?? ''}'.trim();
-      if (name.isEmpty || !c.rate.isFinite || c.rate < 0) badRows++;
-      final w2 = d(c.item['item_price2']);
-      if (w2 > 0) {
-        wholesaleRows++;
-        if (c.wholesale == null) wholesaleMissing++;
+      final pos = position;
+      if (pos.pixels >= pos.maxScrollExtent - 1) {
+        // At the end with no page loading: give the app's scroll listener
+        // one more frame to start a page; if it doesn't, there are no more.
+        if (++endChecks >= 2) break;
+        await t.pump();
+        continue;
       }
-      if (taxItem == null && d(c.item['item_tax']) == 18 && d(c.item['item_price1']) > 50 && d(c.item['item_price2']) <= 0) {
-        taxItem = Map<String, dynamic>.from(c.item);
-      }
+      endChecks = 0;
+      pos.jumpTo((pos.pixels + pos.viewportDimension * 0.9).clamp(0, pos.maxScrollExtent));
+      await t.pump();
     }
-    final grew = now.difference(lastSeen).isNotEmpty;
-    lastSeen = now;
-    still = grew ? 0 : still + 1;
-    final pos = position;
-    pos.jumpTo((pos.pixels + pos.viewportDimension * 0.9).clamp(0, pos.maxScrollExtent));
-    await t.pump();
-    await wait(still > 0 ? 400 : 60);
-    await t.pump();
+  } finally {
+    SchedulerBinding.instance.removeTimingsCallback(onTimings);
   }
+  double avg(Iterable<int> xs) => xs.isEmpty ? 0 : xs.reduce((a, b) => a + b) / xs.length;
+  final n = seen.length;
+  report['item_scroll'] = {
+    'rows': n,
+    'ms_per_100_rows': per100,
+    'first_100_ms': per100.isEmpty ? null : per100.first,
+    'last_100_ms': per100.isEmpty ? null : per100.last,
+    'pages': pageMs.length,
+    'page_ms_first_10': avg(pageMs.take(10).map((e) => e[1])),
+    'page_ms_last_10': avg(pageMs.skip(pageMs.length > 10 ? pageMs.length - 10 : 0).map((e) => e[1])),
+    'frame_build_us_first_300_rows': avg(frames.where((f) => f[0] < 300).map((f) => f[1])),
+    'frame_build_us_last_300_rows': avg(frames.where((f) => f[0] > n - 300).map((f) => f[1])),
+  };
   report['item_scroll_seconds'] = sw.elapsed.inMilliseconds / 1000;
   await shot(t, 'catalogue_end');
   check(f, 'scrolled to the end: rows seen = server total', seen.length == serverTotal, 'seen ${seen.length}, server $serverTotal');

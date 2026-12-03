@@ -940,9 +940,12 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
   Widget _buildCartView() {
     if (_addedItems.isEmpty) {
+      // Scrolls when the space left is shorter than the message (keyboard
+      // open, small screens, large text) instead of overflowing.
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: SingleChildScrollView(
+          child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               Icons.shopping_cart_outlined,
@@ -964,6 +967,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
               style: TextStyle(fontSize: 14, color: Colors.grey[500]),
             ),
           ],
+          ),
         ),
       );
     }

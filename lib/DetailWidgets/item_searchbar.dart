@@ -6,6 +6,7 @@ class ItemSearchBar extends StatelessWidget {
   final VoidCallback onTap;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
+  final FocusNode? focusNode;
 
   const ItemSearchBar({
     Key? key,
@@ -13,6 +14,7 @@ class ItemSearchBar extends StatelessWidget {
     required this.onTap,
     required this.onChanged,
     required this.onClear,
+    this.focusNode,
   }) : super(key: key);
 
   @override
@@ -21,6 +23,7 @@ class ItemSearchBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
         onTap: onTap,
         onChanged: onChanged,
         decoration: InputDecoration(

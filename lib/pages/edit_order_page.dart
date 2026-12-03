@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:ezbiz/DetailWidgets/cart_item_card.dart';
 import 'package:ezbiz/DetailWidgets/checkout_bar.dart';
+import 'package:ezbiz/DetailWidgets/customer_bar.dart';
 import 'package:ezbiz/DetailWidgets/customer_info_card.dart';
 import 'package:ezbiz/DetailWidgets/item_searchbar.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
@@ -61,6 +62,9 @@ class _EditOrderPageState extends State<EditOrderPage>
 
   final _formKey = GlobalKey<FormState>();
   final _searchController = TextEditingController();
+  // Tall keyboards: the customer card collapses to a bar while searching.
+  final _searchFocus = FocusNode();
+  bool _customerExpanded = false;
   final _scrollController = ScrollController();
   Timer? _searchDebounce;
 
@@ -247,6 +251,9 @@ class _EditOrderPageState extends State<EditOrderPage>
   @override
   void initState() {
     super.initState();
+    _searchFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
     _showShopDetails = false;
 
     final items =
@@ -289,6 +296,7 @@ class _EditOrderPageState extends State<EditOrderPage>
   void dispose() {
     detachResponsivePageSize();
     _searchController.dispose();
+    _searchFocus.dispose();
     _scrollController.dispose();
     _searchDebounce?.cancel();
     super.dispose();
@@ -714,17 +722,24 @@ class _EditOrderPageState extends State<EditOrderPage>
   }
 
   Widget _buildBody() {
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0 && _searchFocus.hasFocus;
+    if (!typing && _customerExpanded) _customerExpanded = false;
+    final custName = (_customer['name'] ?? '').toString();
     return Column(
       children: [
-        CustomerInfoCard(
-          custName: (_customer['name'] ?? '').toString(),
-          custAddress: (_customer['address'] ?? '').toString(),
-          custPhone: (_customer['phone'] ?? '').toString(),
-          custType: (_customer['type'] ?? '').toString(),
-        ),
+        if (typing && !_customerExpanded)
+          CustomerBar(name: custName, onTap: () => setState(() => _customerExpanded = true))
+        else
+          CustomerInfoCard(
+            custName: custName,
+            custAddress: (_customer['address'] ?? '').toString(),
+            custPhone: (_customer['phone'] ?? '').toString(),
+            custType: (_customer['type'] ?? '').toString(),
+          ),
 
         if (_showShopDetails) ...[
           ItemSearchBar(
+            focusNode: _searchFocus,
             controller: _searchController,
             onTap: () {},
             onChanged: _filterSearchResults,
@@ -733,7 +748,7 @@ class _EditOrderPageState extends State<EditOrderPage>
               _filterSearchResults('');
             },
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: typing ? 6 : 12),
         ],
 
         Expanded(

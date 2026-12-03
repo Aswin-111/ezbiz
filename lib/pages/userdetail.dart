@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:ezbiz/DetailWidgets/cart_item_card.dart';
 import 'package:ezbiz/DetailWidgets/checkout_bar.dart';
+import 'package:ezbiz/DetailWidgets/customer_bar.dart';
 import 'package:ezbiz/DetailWidgets/customer_info_card.dart';
 import 'package:ezbiz/DetailWidgets/item_searchbar.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
@@ -67,6 +68,10 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
   final _formKey = GlobalKey<FormState>();
   final _searchController = TextEditingController();
+  // Tall keyboards: while the search field has focus and the keyboard is
+  // open, the customer card collapses to a one-line bar (tap to expand).
+  final _searchFocus = FocusNode();
+  bool _customerExpanded = false;
   final _scrollController = ScrollController();
   Timer? _searchDebounce;
 
@@ -116,6 +121,9 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   void initState() {
     super.initState();
     _showShopDetails = true;
+    _searchFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
     _scrollController.addListener(() {
       if (_scrollController.position.pixels >=
           _scrollController.position.maxScrollExtent - 200) {
@@ -200,6 +208,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     _retrySnackBar = null;
     detachResponsivePageSize();
     _searchController.dispose();
+    _searchFocus.dispose();
     _scrollController.dispose();
     _searchDebounce?.cancel();
     super.dispose();
@@ -810,15 +819,24 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   Widget _buildBody() {
     // CustomerInfoCard and ItemSearchBar are always in the tree so the
     // keyboard cursor is never dropped when a new page-1 fetch begins.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final typing = keyboardOpen && _searchFocus.hasFocus;
+    // Back to the full card once the keyboard closes.
+    if (!typing && _customerExpanded) _customerExpanded = false;
+    final custName = asText(widget.userData['cust_name']);
     return Column(
       children: [
-        CustomerInfoCard(
-          custName: asText(widget.userData['cust_name']),
-          custAddress: asText(widget.userData['cust_address']),
-          custPhone: asText(widget.userData['cust_phone']),
-          custType: widget.custType,
-        ),
+        if (typing && !_customerExpanded)
+          CustomerBar(name: custName, onTap: () => setState(() => _customerExpanded = true))
+        else
+          CustomerInfoCard(
+            custName: custName,
+            custAddress: asText(widget.userData['cust_address']),
+            custPhone: asText(widget.userData['cust_phone']),
+            custType: widget.custType,
+          ),
         ItemSearchBar(
+          focusNode: _searchFocus,
           controller: _searchController,
           onTap: () => setState(() => _showShopDetails = true),
           onChanged: _filterSearchResults,
@@ -834,7 +852,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
             _fetchPage(page: 1);
           },
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: typing ? 6 : 12),
         Expanded(
           child: _showShopDetails ? _buildShopDetailsView() : _buildCartView(),
         ),

@@ -1,22 +1,28 @@
+// Order history (GET /order-reports): status chips, whole-range summary,
+// rows grouped by day, infinite paging. Inside the History tab the tab's
+// date pill sets from/to; on its own it keeps the From / To pickers.
 import 'dart:async';
 import 'dart:convert';
+import 'package:ezbiz/pages/history_tab.dart';
 import 'package:ezbiz/pages/order_detail.dart';
+import 'package:ezbiz/ui/ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:ezbiz/helper/num_parse.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:http/http.dart' as http;
-import 'package:ezbiz/widgets/list_loading.dart';
 import 'package:ezbiz/helper/helper.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/Consts/consts.dart';
-import 'package:intl/intl.dart';
 
 class OrderHistoryPage extends StatefulWidget {
-  const OrderHistoryPage({Key? key, this.embedded = false}) : super(key: key);
+  const OrderHistoryPage({super.key, this.embedded = false, this.from, this.to});
 
-  /// Shown inside the History tab: the tab draws the header.
+  /// Shown inside the History tab: the tab draws the header and the dates.
   final bool embedded;
+
+  /// Date range from the History tab (used when [embedded]); null = no limit.
+  final DateTime? from;
+  final DateTime? to;
 
   @override
   State<OrderHistoryPage> createState() => _OrderHistoryPageState();
@@ -59,64 +65,14 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
 
   // Scroll
   final ScrollController _scrollController = ScrollController();
-  final NumberFormat _moneyFormat = NumberFormat('#,##0.##');
-
-  /// "₹1,234.5", or "—" when the server sent no amount.
-  String _rupees(dynamic value) {
-    final n = asDouble(value, fallback: double.nan);
-    return n.isNaN ? "—" : "₹${_moneyFormat.format(n)}";
-  }
-
-  String _formatMoney(dynamic value) {
-    final n =
-        value is num
-            ? value.toDouble()
-            : double.tryParse(value.toString()) ?? 0;
-    return _moneyFormat.format(n);
-  }
-
-  Widget _modernStatPill({
-    required String label,
-    required String value,
-    required Color bg,
-    required Color fg,
-  }) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.sp,
-              fontWeight: FontWeight.w600,
-              color: fg.withOpacity(0.75),
-            ),
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w800,
-              color: fg,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   void initState() {
     super.initState();
+    if (widget.embedded) {
+      _fromDate = widget.from;
+      _toDate = widget.to;
+    }
 
     _scrollController.addListener(() {
       if (_scrollController.position.pixels >=
@@ -134,6 +90,16 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   }
 
   @override
+  void didUpdateWidget(covariant OrderHistoryPage old) {
+    super.didUpdateWidget(old);
+    if (widget.embedded && (widget.from != old.from || widget.to != old.to)) {
+      _fromDate = widget.from;
+      _toDate = widget.to;
+      _refresh();
+    }
+  }
+
+  @override
   void onPageLimitChanged(int newLimit) {
     if (!mounted) return;
     setState(() => _limit = newLimit);
@@ -145,6 +111,17 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
     detachResponsivePageSize();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Rows are shorter than they used to be, so a page may not fill the
+  /// screen and no scroll ever reaches the end: apply the same "within
+  /// 200 px of the end" rule once the frame is laid out.
+  void _fillViewportSoon() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _loadError != null || !_scrollController.hasClients) return;
+      final p = _scrollController.position;
+      if (p.pixels >= p.maxScrollExtent - 200) _fetchNextPage();
+    });
   }
 
   // -------- Helpers --------
@@ -197,6 +174,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
 
     if (mounted) {
       setState(() => _isInitialLoading = false);
+      _fillViewportSoon();
     }
   }
 
@@ -207,6 +185,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
       return;
     }
     await _fetchPage(page: _page + 1);
+    if (mounted) _fillViewportSoon();
   }
 
   Future<void> _fetchPage({required int page}) async {
@@ -225,7 +204,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
 
       if (res.statusCode == 200) {
         final Map<String, dynamic> jsonData = jsonDecode(res.body);
-        if (kDebugMode) print("Data from orders ${jsonData}");
+        if (kDebugMode) print("Data from orders $jsonData");
         final pagination =
             (jsonData["pagination"] as Map?)?.cast<String, dynamic>() ?? {};
         final subtotal =
@@ -268,26 +247,23 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   }
 
   // -------- UI actions --------
-  Future<void> _pickFromDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
+  Future<DateTime?> _pickDate({required DateTime initial, required DateTime first}) {
+    return showDatePicker(
       context: context,
-      initialDate: _fromDate ?? now,
-      firstDate: DateTime(2000),
+      initialDate: initial,
+      firstDate: first,
       lastDate: DateTime(2100),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: Color(0xFF0A8371),
-              onPrimary: Colors.white,
-            ),
-          ),
-          child: child!,
-        );
-      },
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.light(primary: AppColors.teal700, onPrimary: Colors.white),
+        ),
+        child: child!,
+      ),
     );
+  }
 
+  Future<void> _pickFromDate() async {
+    final picked = await _pickDate(initial: _fromDate ?? DateTime.now(), first: DateTime(2000));
     if (picked == null) return;
 
     setState(() {
@@ -301,28 +277,10 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   }
 
   Future<void> _pickToDate() async {
-    final now = DateTime.now();
-    final initial = _toDate ?? _fromDate ?? now;
-    final first = _fromDate ?? DateTime(2000);
-
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: first,
-      lastDate: DateTime(2100),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: Color(0xFF0A8371),
-              onPrimary: Colors.white,
-            ),
-          ),
-          child: child!,
-        );
-      },
+    final picked = await _pickDate(
+      initial: _toDate ?? _fromDate ?? DateTime.now(),
+      first: _fromDate ?? DateTime(2000),
     );
-
     if (picked == null) return;
 
     setState(() => _toDate = picked);
@@ -342,640 +300,178 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
     await _refresh();
   }
 
+  Future<void> _openOrder(String ordNo) async {
+    final deletedOrUpdated = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OrderDetailPage(ordNo: int.tryParse(ordNo) ?? 0),
+      ),
+    );
+
+    if (deletedOrUpdated == true) {
+      await _refresh();
+    }
+  }
+
   // -------- Widgets --------
-  Widget _filterChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
-        decoration: BoxDecoration(
-          color: selected ? Color(0xFF0A8371) : Color(0xFFEFFAF8),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? Colors.white : Color(0xFF0A8371),
-            fontWeight: FontWeight.w600,
-            fontSize: 13.sp,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _subtotalCard() {
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: 20.w, vertical: 12.h),
-      padding: EdgeInsets.all(18.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0xFF0A8371).withOpacity(0.08),
-            blurRadius: 20,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Summary",
-                style: TextStyle(
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
-              ),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-                decoration: BoxDecoration(
-                  color: Color(0xFFEFFAF8),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '$_subtotalCount Orders',
-                  style: TextStyle(
-                    fontSize: 12.sp,
-                    color: Color(0xFF0A8371),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 16.h),
-          Row(
-            children: [
-              Expanded(
-                child: _statCard(
-                  "Total Amount",
-                  "₹${_formatMoney(_subtotalTrxTotal)}",
-                  Color(0xFFEFFAF8),
-                  Color(0xFF0A8371),
-                ),
-              ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: _statCard(
-                  "Net Amount",
-                  "₹${_formatMoney(_subtotalTrxNet)}",
-                  Color(0xFFE8F5E9),
-                  Color(0xFF0A8371),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 12.h),
-          Text(
-            "Page $_page of $_totalPages • Total $_total orders",
-            style: TextStyle(
-              color: Colors.black54,
-              fontWeight: FontWeight.w500,
-              fontSize: 12.sp,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statCard(String label, String value, Color bgColor, Color textColor) {
-    return Container(
-      padding: EdgeInsets.all(12.w),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: textColor.withOpacity(0.7),
-              fontSize: 11.sp,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: 6.h),
-          Text(
-            value,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 15.sp,
-              color: textColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Color _statusColor(String s) {
-    if (s == "Y") return Color(0xFF0A8371);
-    if (s == "N") return Color(0xFFE08D00);
-    if (s == "C") return Colors.red;
-    return Colors.grey;
-  }
-
-  String _statusText(String s) {
+  static String _statusText(String s) {
     if (s == "Y") return "Billed";
     if (s == "N") return "Pending";
     if (s == "C") return "Cancelled";
     return s;
   }
 
-  Widget _orderTile(Map<String, dynamic> o) {
-    final ordNo = o["ord_no"]?.toString() ?? "-";
-    final ordDate = o["ord_date"]?.toString() ?? "-";
-    final trxTotal = o["trx_total"];
-    final trxNet = o["trx_netamount"];
-    final status = o["status_flag"]?.toString() ?? "-";
-    final custName = (o["cust_name"] ?? "").toString().trim();
-
-    return GestureDetector(
-      onTap: () async {
-        final deletedOrUpdated = await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder:
-                (context) => OrderDetailPage(ordNo: int.tryParse(ordNo) ?? 0),
-          ),
-        );
-
-        if (deletedOrUpdated == true) {
-          await _refresh();
-        }
-      },
-      child: Container(
-        margin: EdgeInsets.symmetric(horizontal: 20.w, vertical: 7.h),
-        padding: EdgeInsets.all(16.w),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFF0A8371).withOpacity(0.08)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.045),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
+  Widget _filters() {
+    Widget gap() => const SizedBox(width: 8);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+          child: Row(children: [
+            AppChip(label: "All", selected: _status == "ALL", onTap: () => _setStatus("ALL")),
+            gap(),
+            AppChip(label: "Pending", selected: _status == "N", onTap: () => _setStatus("N")),
+            gap(),
+            AppChip(label: "Billed", selected: _status == "Y", onTap: () => _setStatus("Y")),
+            gap(),
+            AppChip(label: "Cancelled", selected: _status == "C", onTap: () => _setStatus("C")),
+          ]),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // top row
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    "Order #$ordNo",
-                    style: TextStyle(
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 10.w,
-                    vertical: 6.h,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _statusColor(status).withOpacity(0.10),
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: Text(
-                    _statusText(status),
-                    style: TextStyle(
-                      color: _statusColor(status),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 11.sp,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            SizedBox(height: 10.h),
-
-            // customer name
-            if (custName.isNotEmpty)
-              Text(
-                custName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0A8371),
-                ),
-              ),
-
-            if (custName.isNotEmpty) SizedBox(height: 6.h),
-
-            // date row
-            Row(
-              children: [
-                Icon(
-                  Icons.calendar_today_rounded,
-                  size: 14.sp,
-                  color: Colors.black45,
-                ),
-                SizedBox(width: 6.w),
-                Text(
-                  ordDate,
-                  style: TextStyle(
-                    color: Colors.black54,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 13.sp,
-                  ),
-                ),
-              ],
-            ),
-
-            SizedBox(height: 14.h),
-
-            // amount row
-            Row(
-              children: [
-                Expanded(
-                  child: _modernStatPill(
-                    label: "Total",
-                    value: _rupees(trxTotal),
-                    bg: const Color(0xFFF3F0FF),
-                    fg: const Color(0xFF0A8371),
-                  ),
-                ),
-                SizedBox(width: 10.w),
-                Expanded(
-                  child: _modernStatPill(
-                    label: "Net",
-                    value: _rupees(trxNet),
-                    bg: const Color(0xFFEAF8EC),
-                    fg: const Color(0xFF2E7D32),
-                  ),
-                ),
-                SizedBox(width: 8.w),
-                Container(
-                  height: 42.w,
-                  width: 42.w,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF4F6F5),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    color: Colors.black45,
-                    size: 24.sp,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _orderStatItem(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.black54,
-            fontSize: 11.sp,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        SizedBox(height: 4.h),
-        Text(
-          value,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14.sp,
-            color: Colors.black87,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _filtersBar() {
-    final fromText = _fromDate == null ? "From Date" : _fmt(_fromDate!);
-    final toText = _toDate == null ? "To Date" : _fmt(_toDate!);
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 8.h),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Filter Orders',
-            style: TextStyle(
-              fontSize: 16.sp,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
-          ),
-          SizedBox(height: 12.h),
+        if (!widget.embedded) ...[
+          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _filterChip(
-                  label: "All",
-                  selected: _status == "ALL",
-                  onTap: () => _setStatus("ALL"),
-                ),
-                SizedBox(width: 10.w),
-                _filterChip(
-                  label: "Pending",
-                  selected: _status == "N",
-                  onTap: () => _setStatus("N"),
-                ),
-                SizedBox(width: 10.w),
-                _filterChip(
-                  label: "Billed",
-                  selected: _status == "Y",
-                  onTap: () => _setStatus("Y"),
-                ),
-                SizedBox(width: 10.w),
-                _filterChip(
-                  label: "Cancelled",
-                  selected: _status == "C",
-                  onTap: () => _setStatus("C"),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: 16.h),
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: _pickFromDate,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      vertical: 12.h,
-                      horizontal: 12.w,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          _fromDate != null ? Color(0xFFEFFAF8) : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color:
-                            _fromDate != null
-                                ? Color(0xFF0A8371)
-                                : Colors.black12,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.calendar_today,
-                          size: 16.w,
-                          color:
-                              _fromDate != null
-                                  ? Color(0xFF0A8371)
-                                  : Colors.black54,
-                        ),
-                        SizedBox(width: 8.w),
-                        Text(
-                          fromText,
-                          style: TextStyle(
-                            fontSize: 13.sp,
-                            fontWeight: FontWeight.w600,
-                            color:
-                                _fromDate != null
-                                    ? Color(0xFF0A8371)
-                                    : Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+            child: Row(children: [
+              AppChip(
+                label: _fromDate == null ? "From date" : "From ${_fmt(_fromDate!)}",
+                selected: _fromDate != null,
+                onTap: _pickFromDate,
               ),
-              SizedBox(width: 10.w),
-              Expanded(
-                child: GestureDetector(
-                  onTap: _pickToDate,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      vertical: 12.h,
-                      horizontal: 12.w,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _toDate != null ? Color(0xFFEFFAF8) : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color:
-                            _toDate != null
-                                ? Color(0xFF0A8371)
-                                : Colors.black12,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.calendar_today,
-                          size: 16.w,
-                          color:
-                              _toDate != null
-                                  ? Color(0xFF0A8371)
-                                  : Colors.black54,
-                        ),
-                        SizedBox(width: 8.w),
-                        Text(
-                          toText,
-                          style: TextStyle(
-                            fontSize: 13.sp,
-                            fontWeight: FontWeight.w600,
-                            color:
-                                _toDate != null
-                                    ? Color(0xFF0A8371)
-                                    : Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              gap(),
+              AppChip(
+                label: _toDate == null ? "To date" : "To ${_fmt(_toDate!)}",
+                selected: _toDate != null,
+                onTap: _pickToDate,
               ),
               if (_fromDate != null || _toDate != null) ...[
-                SizedBox(width: 10.w),
-                GestureDetector(
-                  onTap: _clearDates,
-                  child: Container(
-                    padding: EdgeInsets.all(12.w),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(Icons.clear, size: 20.w, color: Colors.red),
-                  ),
-                ),
+                gap(),
+                AppChip(label: "Clear dates", onTap: _clearDates),
               ],
-            ],
+            ]),
           ),
         ],
-      ),
+      ]),
+    );
+  }
+
+  Widget _summary() {
+    return HistorySummaryCard(
+      countLabel: '$_subtotalCount ${_subtotalCount == 1 ? 'order' : 'orders'}',
+      mainLabel: 'Net amount',
+      mainAmount: _subtotalTrxNet,
+      secondLabel: 'Total amount',
+      secondAmount: _subtotalTrxTotal,
+    );
+  }
+
+  Widget _orderRow(int index) {
+    final o = _orders[index];
+    final ordNo = o["ord_no"]?.toString() ?? "-";
+    final ordDate = o["ord_date"]?.toString() ?? "";
+    final status = o["status_flag"]?.toString() ?? "-";
+    final custName = (o["cust_name"] ?? "").toString().trim();
+    final net = asDouble(o["trx_netamount"], fallback: double.nan);
+    final time = historyTime(o["ord_time"]);
+    final newDay = index == 0 || (_orders[index - 1]["ord_date"]?.toString() ?? "") != ordDate;
+    final meta = [
+      if (custName.isNotEmpty && custName != "-") custName,
+      if (time.isNotEmpty) time,
+    ].join(" · ");
+
+    return HistoryListRow(
+      title: "Order #$ordNo",
+      meta: meta,
+      amount: net.isNaN ? null : net,
+      cancelled: status == "C",
+      badges: [StatusBadge.forStatus(_statusText(status))],
+      dayHeader: newDay ? historyDayLabel(ordDate) : null,
+      onTap: () => _openOrder(ordNo),
+    );
+  }
+
+  Widget _list(double bottomInset) {
+    if (_isInitialLoading) {
+      return const Padding(padding: EdgeInsets.only(top: 16), child: SkeletonList(count: 5, rowHeight: 72));
+    }
+    if (_orders.isEmpty) {
+      return HistoryEmpty(
+        title: _loadError ?? "No matching orders",
+        body: _loadError != null
+            ? "Your orders are safe; only the list failed to load"
+            : widget.embedded
+                ? "Change the status or dates to see results"
+                : "Change the status or date filters to see results",
+        error: _loadError != null,
+        bottomPadding: bottomInset,
+      );
+    }
+    return ListView.builder(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.only(top: 4, bottom: 12 + bottomInset),
+      itemCount: _orders.length + 1,
+      itemBuilder: (context, index) {
+        if (index == _orders.length) {
+          return HistoryListFooter(
+            loading: _isPageLoading,
+            text: !_hasMore ? "No more orders · $_total in all" : null,
+          );
+        }
+        return _orderRow(index);
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return ScreenUtilInit(
-      designSize: Size(375, 812),
-      child: Scaffold(
-        backgroundColor: Color(0xFFF4F6F5),
-        appBar: widget.embedded ? null : AppBar(
-          backgroundColor: Color(0xFFF4F6F5),
-          elevation: 0,
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back, color: Colors.black87),
-            onPressed: () => Navigator.pop(context),
-          ),
-          title: Text(
-            "Order History",
-            style: TextStyle(
-              color: Colors.black87,
-              fontWeight: FontWeight.bold,
-              fontSize: 20.sp,
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final showSummary = !_isInitialLoading && (_loadError == null || _orders.isNotEmpty);
+    return Scaffold(
+      backgroundColor: AppColors.ground,
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              backgroundColor: AppColors.ground,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              leading: IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back, color: AppColors.ink900),
+                onPressed: () => Navigator.pop(context),
+              ),
+              title: Text("Order History", style: AppType.h2),
+              actions: [
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh, color: AppColors.teal700),
+                ),
+              ],
             ),
-          ),
-          actions: [
-            IconButton(
-              onPressed: _refresh,
-              icon: Icon(Icons.refresh, color: Color(0xFF0A8371)),
-            ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        color: AppColors.teal700,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _filters(),
+            if (showSummary) _summary(),
+            Expanded(child: _list(bottomInset)),
           ],
         ),
-        body: RefreshIndicator(
-          onRefresh: _refresh,
-          color: Color(0xFF0A8371),
-          child: Column(
-            children: [
-              _filtersBar(),
-              _subtotalCard(),
-              Expanded(
-                child: _isInitialLoading
-                    ? const ListLoading()
-                    : Stack(
-                          children: [
-                            if (_orders.isEmpty)
-                              LayoutBuilder(
-                                builder: (context, box) => SingleChildScrollView(
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  child: SizedBox(
-                                    height: box.maxHeight,
-                                    child: Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.receipt_long_outlined,
-                                      size: 80.w,
-                                      color: Colors.black26,
-                                    ),
-                                    SizedBox(height: 16.h),
-                                    Text(
-                                      _loadError ?? "No matching orders",
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 16.sp,
-                                        color: Colors.black54,
-                                      ),
-                                    ),
-                                    SizedBox(height: 8.h),
-                                    Text(
-                                      _loadError != null
-                                          ? "Your orders are safe; only the list failed to load"
-                                          : "Change the status or date filters to see results",
-                                      style: TextStyle(
-                                        fontSize: 13.sp,
-                                        color: Colors.black38,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                                  ),
-                                ),
-                              )
-                            else
-                              ListView.builder(
-                                controller: _scrollController,
-                                physics: AlwaysScrollableScrollPhysics(),
-                                padding: EdgeInsets.only(bottom: 20.h),
-                                itemCount:
-                                    _orders.length + (_isPageLoading ? 1 : 0),
-                                itemBuilder: (context, index) {
-                                  if (index == _orders.length) {
-                                    return Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: 18.h,
-                                      ),
-                                      child: Center(
-                                        child: SizedBox(
-                                          height: 24.w,
-                                          width: 24.w,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Color(0xFF0A8371),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                  return _orderTile(_orders[index]);
-                                },
-                              ),
-                            if (!_hasMore && _orders.isNotEmpty)
-                              Positioned(
-                                bottom: 0,
-                                left: 0,
-                                right: 0,
-                                child: Container(
-                                  padding: EdgeInsets.symmetric(vertical: 18.h),
-                                  child: Center(
-                                    child: Text(
-                                      "No more orders",
-                                      style: TextStyle(
-                                        color: Colors.black54,
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13.sp,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
       ),
     );
   }

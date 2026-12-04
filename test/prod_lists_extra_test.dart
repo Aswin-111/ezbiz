@@ -16,15 +16,17 @@ import 'package:ezbiz/DetailWidgets/customer_info_card.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
 import 'package:ezbiz/HomeWidgets/customer_list.dart';
 import 'package:ezbiz/pages/edit_order_page.dart';
+import 'package:ezbiz/pages/history_tab.dart' show HistoryListRow;
 import 'package:ezbiz/pages/home.dart';
 import 'package:ezbiz/pages/order_history.dart';
 import 'package:ezbiz/pages/userdetail.dart';
+import 'package:ezbiz/ui/format.dart' show formatRupees;
+import 'package:ezbiz/ui/shell.dart' show SkeletonList;
 import 'package:ezbiz/widgets/list_loading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/prod_data.dart';
@@ -467,11 +469,12 @@ void main() {
       expect(seen.toSet().length, seen.length, reason: 'duplicate orders');
       expect(seen, [for (final o in all) o['ord_no']], reason: 'reached ${seen.length} of $nOrders');
       final billable = all.where((o) => o['status_flag'] != 'C').toList();
-      expect(find.text('${billable.length} Orders'), findsOneWidget);
+      expect(find.text('${billable.length} orders'), findsOneWidget);
       final t = billable.fold<int>(0, (s, o) => s + ((o['trx_total'] as num) * 100).round());
       final net = billable.fold<int>(0, (s, o) => s + ((o['trx_netamount'] as num) * 100).round());
-      expect(find.text('₹${NumberFormat('#,##0.##').format(t / 100)}'), findsOneWidget, reason: 'Total Amount');
-      expect(find.text('₹${NumberFormat('#,##0.##').format(net / 100)}'), findsOneWidget, reason: 'Net Amount');
+      // Summary card amounts (AmountText: Indian grouping, two decimals).
+      expect(find.text(formatRupees(t / 100)), findsOneWidget, reason: 'Total Amount');
+      expect(find.text(formatRupees(net / 100)), findsOneWidget, reason: 'Net Amount');
       expect(errors, isEmpty, reason: firstErrors(errors));
     });
 
@@ -546,7 +549,7 @@ void main() {
         await tester.pump(const Duration(seconds: 31));
         await tester.pump();
       });
-      expect(find.byType(ListLoading), findsNothing,
+      expect(find.byType(SkeletonList), findsNothing,
           reason: 'still loading after 31 s: raw http.get has no timeout');
       await tester.pumpWidget(const SizedBox());
     });
@@ -568,9 +571,12 @@ void main() {
       final server = FakeHttp(ordersHandler([o]));
       await server.run(() => openOrders(tester));
       expect(find.text('Order #${o['ord_no']}'), findsOneWidget);
-      // The order row shows "—" for both amounts (the subtotal card's ₹0 is a
-      // real sum of no amounts, so only the row is checked).
-      expect(find.text('—'), findsNWidgets(2), reason: 'missing amount displayed as a real ₹0');
+      // The order row shows one amount (net) and it reads "—", with no ₹
+      // figure anywhere in the row (the subtotal card's ₹0 is a real sum of
+      // no amounts, so only the row is checked).
+      final row = find.ancestor(of: find.text('Order #${o['ord_no']}'), matching: find.byType(HistoryListRow));
+      expect(find.descendant(of: row, matching: find.text('—')), findsOneWidget, reason: 'missing amount displayed as a real ₹0');
+      expect(find.descendant(of: row, matching: find.textContaining('₹')), findsNothing, reason: 'missing amount displayed as a real ₹0');
     });
   });
 

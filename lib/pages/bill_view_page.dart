@@ -174,10 +174,11 @@ class _BillViewPageState extends State<BillViewPage> {
     if (n == null || !mounted) return;
     if (s.connection == PrinterConnection.bluetooth &&
         !await _platform.ensureBluetoothPermission()) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text(kBluetoothPermissionReason)),
         );
+      }
       return;
     }
     setState(() => _printing = true);

@@ -288,7 +288,8 @@ void main() {
           reason: 'row for ${jsonEncode(c)} renders as a ${blankRowHeight(tester).round()} px blank block: '
               '${firstErrors(errors)}');
       expect(errors, isEmpty, reason: firstErrors(errors));
-      expect(find.text(mustShow), findsWidgets);
+      // The redesign shows "area · phone" on one line (missing parts hidden).
+      expect(find.textContaining(mustShow), findsWidgets);
     }
 
     testWidgets('customers: row with empty cust_name "" renders', (tester) async {
@@ -312,8 +313,8 @@ void main() {
       final all = prodCustomers(nCust);
       final server = FakeHttp(allcustHandler(all));
       await captureErrors(() => server.run(() => openHome(tester)));
-      expect(find.text('$nCust Results'), findsOneWidget,
-          reason: 'badge shows "${tester.widgetList<Text>(find.textContaining('Results')).map((t) => t.data).join()}"');
+      final badge = tester.widget<Text>(find.byKey(const Key('customer-count')));
+      expect(badge.data, '$nCust', reason: 'badge shows "${badge.data}"');
     });
 
     testWidgets('customers: search pages through every match with no duplicates', (tester) async {

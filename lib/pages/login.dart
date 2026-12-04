@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/helper/device_id.dart';
-import 'package:ezbiz/pages/welcome.dart';
+import 'package:ezbiz/pages/app_shell.dart';
 import 'package:ezbiz/services/api_client.dart';
 import 'package:ezbiz/billing/company.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:ezbiz/pages/device_approval_page.dart';
+import 'package:ezbiz/ui/ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,7 +31,6 @@ class _SignUpScreenState extends State<SignUpScreen>
   // pre-login "Show my device ID" widget so a user can copy their ID and
   // send it to their admin before ever attempting login.
   String? _deviceId;
-  bool _deviceIdVisible = false;
 
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -81,462 +82,132 @@ class _SignUpScreenState extends State<SignUpScreen>
     return response;
   }
 
+  void _snack(String text, {bool error = true}) {
+    showAppSnackbar(context, text, icon: error ? PhosphorIconsRegular.warningCircle : PhosphorIconsRegular.check);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ScreenUtilInit(
-      designSize: const Size(375, 812),
-      child: Scaffold(
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF6C63FF),
-                Color(0xFF8B83FF),
-                Color(0xFFA5A6F6),
-              ],
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final reduce = context.reduceMotion;
+    return Scaffold(
+      backgroundColor: AppColors.ground,
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // Light hero: logo + illustration. While typing it shrinks so the
+          // card (and the Sign in button) stay above the keyboard.
+          AnimatedContainer(
+            duration: reduce ? Duration.zero : AppMotion.emphasized,
+            curve: AppMotion.emphasizedCurve,
+            height: (keyboard ? 140.0 : 380.0) + MediaQuery.paddingOf(context).top,
+            decoration: const BoxDecoration(gradient: AppGradients.lightHero),
+            child: SafeArea(
+              bottom: false,
+              child: Stack(children: [
+                const Positioned(top: 12, left: 16, child: BrandLogo(size: 64)),
+                if (!keyboard)
+                  const Positioned(left: 0, right: 0, top: 72, bottom: 40, child: Center(child: _LoginArt())),
+              ]),
             ),
           ),
-          child: Stack(
-            children: [
-              // Animated background circles
-              _buildBackgroundCircles(),
-
-              // Main content
-              SafeArea(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(horizontal: 30.w),
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: SlideTransition(
-                        position: _slideAnimation,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            // Logo Section
-                            Center(
-                              child: Container(
-                                height: 110.h,
-                                width: 110.w,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(30.r),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.2),
-                                      blurRadius: 30,
-                                      offset: const Offset(0, 10),
-                                    ),
-                                  ],
-                                ),
-                                child: Icon(
-                                  Icons.business_center_rounded,
-                                  size: 55.sp,
-                                  color: Color(0xFF6C63FF),
-                                ),
-                              ),
-                            ),
-                            SizedBox(height: 50.h),
-
-                            // Welcome Text
-                            Text(
-                              'Welcome Back',
-                              style: TextStyle(
-                                fontSize: 36.sp,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                                letterSpacing: 0.5,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.black.withOpacity(0.2),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            SizedBox(height: 12.h),
-                            Text(
-                              'Login to continue your business',
-                              style: TextStyle(
-                                fontSize: 16.sp,
-                                color: Colors.white.withOpacity(0.9),
-                                fontWeight: FontWeight.w400,
-                                letterSpacing: 0.3,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            SizedBox(height: 50.h),
-
-                            // Login Card
-                            Container(
-                              padding: EdgeInsets.all(28.w),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(25.r),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.15),
-                                    blurRadius: 30,
-                                    offset: const Offset(0, 15),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                children: [
-                                  // Username Field
-                                  _buildModernTextField(
-                                    'Username',
-                                    Icons.person_outline_rounded,
-                                    username,
-                                  ),
-                                  SizedBox(height: 20.h),
-
-                                  // Password Field
-                                  _buildModernTextField(
-                                    'Password',
-                                    Icons.lock_outline_rounded,
-                                    password,
-                                    obscureText: _obscurePassword,
-                                    suffixIcon: IconButton(
-                                      icon: Icon(
-                                        _obscurePassword
-                                            ? Icons.visibility_outlined
-                                            : Icons.visibility_off_outlined,
-                                        color: Color(0xFF6C63FF),
-                                      ),
-                                      onPressed: () {
-                                        setState(() {
-                                          _obscurePassword = !_obscurePassword;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                  SizedBox(height: 16.h),
-
-                                  // Forgot Password
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: TextButton(
-                                      onPressed: () {
-                                        // Handle forgot password
-                                      },
-                                      child: Text(
-                                        'Forgot Password?',
-                                        style: TextStyle(
-                                          color: Color(0xFF6C63FF),
-                                          fontSize: 14.sp,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(height: 24.h),
-
-                                  // Login Button
-                                  Container(
-                                    width: double.infinity,
-                                    height: 58.h,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(18.r),
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          Color(0xFF6C63FF),
-                                          Color(0xFF8B83FF),
-                                        ],
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Color(0xFF6C63FF)
-                                              .withOpacity(0.4),
-                                          blurRadius: 20,
-                                          offset: const Offset(0, 10),
-                                        ),
-                                      ],
-                                    ),
-                                    child: ElevatedButton(
-                                      onPressed:
-                                          _isLoading ? null : _handleLogin,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.transparent,
-                                        foregroundColor: Colors.white,
-                                        shadowColor: Colors.transparent,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(18.r),
-                                        ),
-                                      ),
-                                      child: _isLoading
-                                          ? SizedBox(
-                                              height: 24.h,
-                                              width: 24.w,
-                                              child:
-                                                  const CircularProgressIndicator(
-                                                color: Colors.white,
-                                                strokeWidth: 2.5,
-                                              ),
-                                            )
-                                          : Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Text(
-                                                  'Login',
-                                                  style: TextStyle(
-                                                    fontSize: 18.sp,
-                                                    fontWeight: FontWeight.bold,
-                                                    letterSpacing: 0.8,
-                                                  ),
-                                                ),
-                                                SizedBox(width: 10.w),
-                                                Icon(
-                                                    Icons.arrow_forward_rounded,
-                                                    size: 22.sp),
-                                              ],
-                                            ),
-                                    ),
-                                  ),
-                                  SizedBox(height: 16.h),
-
-                                  // Pre-login device ID reveal — lets a
-                                  // first-time user see and copy their ID
-                                  // to send to an admin proactively.
-                                  _buildDeviceIdReveal(),
-                                ],
-                              ),
-                            ),
-                          ],
+          Transform.translate(
+            offset: const Offset(0, -36),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: FadeTransition(
+                opacity: reduce ? const AlwaysStoppedAnimation(1) : _fadeAnimation,
+                child: SlideTransition(
+                  position: reduce ? const AlwaysStoppedAnimation(Offset.zero) : _slideAnimation,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.sheet),
+                      border: Border.all(color: AppColors.lineSoft),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x0D16201D), offset: Offset(0, 4), blurRadius: 12),
+                        BoxShadow(color: Color(0x1416201D), offset: Offset(0, 18), blurRadius: 40),
+                      ],
+                    ),
+                    child: AutofillGroup(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text('Welcome back', style: AppType.h1),
+                        const SizedBox(height: 4),
+                        Text('Sign in to start selling', style: AppType.body.copyWith(color: AppColors.ink500)),
+                        const SizedBox(height: 16),
+                        AppTextField(
+                          fieldKey: const Key('login-username'),
+                          label: 'Username',
+                          controller: username,
+                          prefixIcon: PhosphorIconsRegular.user,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.username],
                         ),
-                      ),
+                        const SizedBox(height: 16),
+                        AppTextField(
+                          fieldKey: const Key('login-password'),
+                          label: 'Password',
+                          controller: password,
+                          obscureText: _obscurePassword,
+                          prefixIcon: PhosphorIconsRegular.lockSimple,
+                          textInputAction: TextInputAction.done,
+                          autofillHints: const [AutofillHints.password],
+                          onSubmitted: (_) {
+                            if (!_isLoading) _handleLogin();
+                          },
+                          suffix: IconButton(
+                            tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                            style: IconButton.styleFrom(backgroundColor: AppColors.teal50, minimumSize: const Size(36, 36), fixedSize: const Size(36, 36), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                            icon: Icon(_obscurePassword ? PhosphorIconsRegular.eye : PhosphorIconsRegular.eyeSlash, size: 18, color: AppColors.teal700),
+                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        AppButton(
+                          key: const Key('login-submit'),
+                          label: 'Sign in',
+                          trailingIcon: PhosphorIconsBold.arrowRight,
+                          loading: _isLoading,
+                          onPressed: _isLoading ? null : _handleLogin,
+                        ),
+                      ]),
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+          Column(children: [
+            TextButton.icon(
+              key: const Key('show-device-id'),
+              onPressed: _showDeviceIdSheet,
+              icon: const Icon(PhosphorIconsRegular.deviceMobile, size: 16),
+              label: const Text('Show my device ID'),
+            ),
+            Text('Trouble signing in? Ask your admin.', style: AppType.meta.copyWith(fontWeight: FontWeight.w500)),
+            SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
+          ]),
+        ]),
       ),
     );
   }
 
-  Widget _buildDeviceIdReveal() {
-    if (_deviceIdVisible) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.devices_other,
-                  size: 16.sp, color: const Color(0xFF6C63FF)),
-              SizedBox(width: 6.w),
-              Text(
-                'Your device ID',
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  color: Colors.grey[700],
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: () => setState(() => _deviceIdVisible = false),
-                child: Text(
-                  'Hide',
-                  style: TextStyle(
-                    color: Colors.grey[600],
-                    fontSize: 12.sp,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8F9FE),
-              borderRadius: BorderRadius.circular(12.r),
-              border: Border.all(color: Colors.grey[200]!),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SelectableText(
-                    _deviceId ?? 'Loading…',
-                    style: TextStyle(
-                      fontSize: 12.sp,
-                      color: Colors.black87,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: _deviceId == null ? null : _copyDeviceId,
-                  icon: Icon(Icons.copy_rounded,
-                      size: 18.sp, color: const Color(0xFF6C63FF)),
-                  tooltip: 'Copy device ID',
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: 6.h),
-          Text(
-            'Share this ID with your admin to get your device approved.',
-            style: TextStyle(
-              fontSize: 11.sp,
-              color: Colors.grey[600],
-              fontStyle: FontStyle.italic,
-            ),
-          ),
-        ],
-      );
-    }
-
-    return Align(
-      alignment: Alignment.center,
-      child: TextButton.icon(
-        onPressed: () => setState(() => _deviceIdVisible = true),
-        icon: Icon(Icons.devices_other,
-            size: 16.sp, color: const Color(0xFF6C63FF)),
-        label: Text(
-          'Show my device ID',
-          style: TextStyle(
-            color: const Color(0xFF6C63FF),
-            fontSize: 13.sp,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _copyDeviceId() async {
-    final id = _deviceId;
-    if (id == null) return;
-    await Clipboard.setData(ClipboardData(text: id));
+  /// Before signing in, a rep can copy or send their device ID to the admin.
+  Future<void> _showDeviceIdSheet() async {
+    final id = _deviceId ?? await DeviceId.get();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Device ID copied to clipboard'),
-        backgroundColor: const Color(0xFF4CAF50),
-        behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
-        margin: const EdgeInsets.all(20),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
-  Widget _buildBackgroundCircles() {
-    return Stack(
-      children: [
-        Positioned(
-          top: -80,
-          right: -80,
-          child: Container(
-            width: 250,
-            height: 250,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.1),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: -100,
-          left: -70,
-          child: Container(
-            width: 280,
-            height: 280,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.08),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 200,
-          left: -40,
-          child: Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.06),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildModernTextField(
-    String label,
-    IconData icon,
-    TextEditingController controller, {
-    bool obscureText = false,
-    Widget? suffixIcon,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Color(0xFFF8F9FE),
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(
-          color: Colors.grey[200]!,
-          width: 1,
-        ),
-      ),
-      child: TextField(
-        controller: controller,
-        obscureText: obscureText,
-        style: TextStyle(
-          fontSize: 16.sp,
-          color: Colors.black87,
-          fontWeight: FontWeight.w500,
-        ),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: TextStyle(
-            color: Colors.grey[600],
-            fontSize: 15.sp,
-            fontWeight: FontWeight.w500,
-          ),
-          prefixIcon: Container(
-            padding: EdgeInsets.all(12.w),
-            child: Icon(
-              icon,
-              color: Color(0xFF6C63FF),
-              size: 24.sp,
-            ),
-          ),
-          suffixIcon: suffixIcon,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16.r),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16.r),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16.r),
-            borderSide: const BorderSide(
-              color: Color(0xFF6C63FF),
-              width: 2,
-            ),
-          ),
-          filled: true,
-          fillColor: Color(0xFFF8F9FE),
-          contentPadding: EdgeInsets.symmetric(
-            vertical: 18.h,
-            horizontal: 16.w,
-          ),
-        ),
-      ),
+    await showAppSheet<void>(
+      context,
+      builder: (c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Your device ID', style: AppType.h2),
+        const SizedBox(height: 6),
+        Text('Your admin approves this ID before you can sign in.', style: AppType.body.copyWith(color: AppColors.ink500)),
+        const SizedBox(height: 16),
+        DeviceIdCard(deviceId: id),
+        const SizedBox(height: 16),
+        AppButton(label: 'Send ID to admin', icon: PhosphorIconsRegular.shareNetwork, onPressed: () => shareDeviceId(id)),
+      ]),
     );
   }
 
@@ -585,7 +256,7 @@ class _SignUpScreenState extends State<SignUpScreen>
         if (!mounted) return;
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => WelcomePage()),
+          MaterialPageRoute(builder: (context) => const AppShell()),
         );
       } else if (response.statusCode == 403) {
         // Device not on the whitelist. Show the server's message and the
@@ -614,46 +285,12 @@ class _SignUpScreenState extends State<SignUpScreen>
           text = ApiClient.messageOf(response) ??
               'Username or password incorrect';
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(Icons.error_outline, color: Colors.white),
-                SizedBox(width: 12),
-                Expanded(child: Text(text)),
-              ],
-            ),
-            backgroundColor: Color(0xFFFF6B9D),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15.r),
-            ),
-            margin: EdgeInsets.all(20),
-          ),
-        );
+        _snack(text);
       }
     } catch (e) {
       debugPrint('Login error: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.error_outline, color: Colors.white),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(e is ApiException ? kCantReachServer : 'Error: $e'),
-              ),
-            ],
-          ),
-          backgroundColor: Color(0xFFFF6B9D),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15.r),
-          ),
-          margin: EdgeInsets.all(20),
-        ),
-      );
+      _snack(e is ApiException ? kCantReachServer : 'Error: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -663,116 +300,71 @@ class _SignUpScreenState extends State<SignUpScreen>
     }
   }
 
+  /// §6.3: a full screen instead of the old dialog (same information).
   Future<void> _showNotApprovedDialog({
     required String message,
     required String deviceId,
   }) async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        title: Row(
-          children: [
-            Icon(Icons.lock_outline, color: const Color(0xFF6C63FF)),
-            SizedBox(width: 8.w),
-            Expanded(
-              child: Text(
-                'Device not approved',
-                style: TextStyle(
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.bold,
-                ),
+    final retry = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => DeviceApprovalPage(deviceId: deviceId, message: message)),
+    );
+    if (retry == true && mounted && !_isLoading) await _handleLogin();
+  }
+}
+
+/// Vector placeholder for IMG-02 (amber bag, receipt card, coins); the
+/// processed image is used when it exists.
+class _LoginArt extends StatelessWidget {
+  const _LoginArt();
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/images/login.webp',
+      width: 280,
+      height: 250,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => SizedBox(
+        width: 280,
+        height: 230,
+        child: Stack(children: [
+          Positioned(
+            left: 30,
+            top: 40,
+            child: Transform.rotate(
+              angle: -0.17,
+              child: Container(
+                width: 104,
+                height: 140,
+                decoration: BoxDecoration(color: const Color(0xD9FFFFFF), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.teal200, width: 1.5)),
               ),
             ),
-          ],
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(message, style: TextStyle(fontSize: 14.sp)),
-              SizedBox(height: 14.h),
-              Text(
-                'Your device ID',
-                style: TextStyle(
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black87,
-                ),
-              ),
-              SizedBox(height: 6.h),
-              Container(
-                padding:
-                    EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8F9FE),
-                  borderRadius: BorderRadius.circular(12.r),
-                  border: Border.all(color: Colors.grey[200]!),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SelectableText(
-                        deviceId,
-                        style: TextStyle(
-                          fontSize: 12.sp,
-                          color: Colors.black87,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () async {
-                        await Clipboard.setData(
-                            ClipboardData(text: deviceId));
-                        if (!dialogCtx.mounted) return;
-                        ScaffoldMessenger.of(dialogCtx).showSnackBar(
-                          SnackBar(
-                            content: const Text(
-                                'Device ID copied to clipboard'),
-                            backgroundColor: const Color(0xFF4CAF50),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12.r)),
-                            margin: const EdgeInsets.all(20),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      icon: Icon(Icons.copy_rounded,
-                          size: 18.sp,
-                          color: const Color(0xFF6C63FF)),
-                      tooltip: 'Copy device ID',
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: 10.h),
-              Text(
-                'Send this ID to your admin. They must approve it before '
-                'you can log in.',
-                style: TextStyle(
-                  fontSize: 12.sp,
-                  color: Colors.grey[700],
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: Text(
-              'OK',
-              style: TextStyle(color: const Color(0xFF6C63FF)),
+          Positioned(
+            left: 118,
+            top: 70,
+            child: Container(
+              width: 96,
+              height: 124,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFDC25A), AppColors.amber600]),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(PhosphorIconsBold.check, color: AppColors.surface, size: 30),
             ),
           ),
-        ],
+          for (final c in const [(232.0, 30.0, 40.0), (30.0, 14.0, 26.0), (252.0, 150.0, 18.0)])
+            Positioned(
+              left: c.$1,
+              top: c.$2,
+              child: Container(
+                width: c.$3,
+                height: c.$3,
+                decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE3A3), Color(0xFFE8A21A)])),
+              ),
+            ),
+        ]),
       ),
     );
   }

@@ -104,7 +104,16 @@ void main() {
     Future<void> home(WidgetTester t, Object? company) async {
       await CompanyInfo.saveFromLogin(company);
       tall(t);
-      final client = MockClient((r) async => http.Response(jsonEncode({'users': [], 'areas': [], 'total': 0}), 200));
+      // One customer: the redesign shows New order / New bill on the tapped card.
+      final client = MockClient((r) async => http.Response(
+          jsonEncode({
+            'users': [
+              {'cust_code': 'C1', 'cust_name': 'APOLLO MEDICALS', 'cust_type': 'R', 'display_balance': 0}
+            ],
+            'areas': [],
+            'total': 1
+          }),
+          200));
       await http.runWithClient(() async {
         // The test font is far wider than real glyphs; scaled so the existing
         // header row fits (same workaround as prod_lists_extra_test.dart).
@@ -120,28 +129,41 @@ void main() {
       }, () => client);
     }
 
-    testWidgets('O only (and no company at all): Home unchanged, no bill buttons', (t) async {
+    // Module gating moved from Home's mode buttons to the customer card: a
+    // tapped card offers only the flows the company has.
+    Future<void> openCard(WidgetTester t) async {
+      await t.tap(find.text('APOLLO MEDICALS'));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('O only (and no company at all): order only, no bill button', (t) async {
       for (final c in [null, {'modules': ['O']}]) {
+        await t.pumpWidget(const SizedBox()); // a fresh page each round
         await home(t, c);
-        expect(find.byKey(const Key('mode-bill')), findsNothing);
-        expect(find.byKey(const Key('mode-order')), findsNothing);
+        await openCard(t);
+        expect(find.byKey(const Key('cust-new-bill')), findsNothing);
+        expect(find.byKey(const Key('cust-new-order')), findsOneWidget);
       }
     });
 
-    testWidgets('B only: "New Bill" only', (t) async {
+    testWidgets('B only: "New bill" only', (t) async {
       await home(t, {'modules': ['B'], 'gst_type': 'N'});
-      expect(find.text('New Bill'), findsOneWidget);
-      expect(find.text('New Order'), findsNothing);
+      await openCard(t);
+      expect(find.byKey(const Key('cust-new-bill')), findsOneWidget);
+      expect(find.text('New bill'), findsOneWidget);
+      expect(find.byKey(const Key('cust-new-order')), findsNothing);
+      expect(find.text('New order'), findsNothing);
     });
 
-    testWidgets('O + B: both buttons; New Order selected by default', (t) async {
+    testWidgets('O + B: both buttons on the card; tapping again closes it', (t) async {
       await home(t, {'modules': ['O', 'B'], 'gst_type': 'R'});
-      expect(find.text('New Order'), findsOneWidget);
-      expect(find.text('New Bill'), findsOneWidget);
-      expect(find.text('Tap a customer to start an order'), findsOneWidget);
-      await t.tap(find.text('New Bill'));
-      await t.pump();
-      expect(find.text('Tap a customer to start a bill'), findsOneWidget);
+      expect(find.byKey(const Key('cust-new-order')), findsNothing, reason: 'card starts closed');
+      await openCard(t);
+      expect(find.text('New order'), findsOneWidget);
+      expect(find.text('New bill'), findsOneWidget);
+      await openCard(t);
+      expect(find.byKey(const Key('cust-new-order')), findsNothing);
+      expect(find.byKey(const Key('cust-new-bill')), findsNothing);
     });
   });
 

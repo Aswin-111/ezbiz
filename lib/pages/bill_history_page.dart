@@ -16,8 +16,10 @@ String billStatusLabel(Object? status) => switch (asText(status).toUpperCase()) 
     };
 
 class BillHistoryPage extends StatefulWidget {
-  const BillHistoryPage({super.key, this.api, this.sharer});
+  const BillHistoryPage({super.key, this.api, this.sharer, this.embedded = false});
   final ApiClient? api;
+  /// Shown inside the History tab: the tab draws the header.
+  final bool embedded;
   final PdfSharer? sharer;
 
   @override
@@ -115,7 +117,7 @@ class _BillHistoryPageState extends State<BillHistoryPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Bills')),
+      appBar: widget.embedded ? null : AppBar(title: const Text('Bills')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(8),

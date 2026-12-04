@@ -37,6 +37,7 @@ import 'package:ezbiz/billing/device_settings.dart';
 import 'package:ezbiz/helper/cart_formulas.dart';
 import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/main.dart' as app;
+import 'package:ezbiz/pages/app_shell.dart';
 import 'package:ezbiz/pages/bill_view_page.dart';
 import 'package:ezbiz/pages/home.dart';
 import 'package:ezbiz/pages/order_pdf.dart';
@@ -181,18 +182,27 @@ Future<Map<String, dynamic>> apiGet(String path, [Map<String, String>? query]) a
 double d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? double.nan;
 int p(Object? v) => toPaise(d(v));
 
-/// Back to Home with a clean stack (after a flow, or after a failure).
+/// Back to the customer list (the Customers tab of the app shell) with a
+/// clean stack (after a flow, or after a failure).
 Future<void> goHome(WidgetTester t) async {
   clearSnackBars(t);
-  navigatorKey.currentState!.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => UserDataPage()), (_) => false);
-  await waitFor(t, find.byType(UserDataPage), what: 'Home');
+  navigatorKey.currentState!.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const AppShell(initialTab: ShellTab.customers)), (_) => false);
+  await waitFor(t, find.byType(UserDataPage), what: 'Customers');
   await settle(t, 800);
 }
 
-Future<void> openDrawerItem(WidgetTester t, String title) async {
-  t.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
-  await settle(t);
-  await tap(t, find.text(title));
+/// History tab (bottom nav), then Orders or Bills.
+Future<void> openHistory(WidgetTester t, {required bool bills}) async {
+  await tap(t, find.byKey(const Key('nav-history')));
+  final seg = find.byKey(Key(bills ? 'history-bills' : 'history-orders'));
+  if (seg.evaluate().isNotEmpty) await tap(t, seg);
+}
+
+/// Home's settings gear → Printer and bill logo.
+Future<void> openPrinterSettings(WidgetTester t) async {
+  await tap(t, find.byKey(const Key('nav-home')));
+  await tap(t, find.byKey(const Key('home-settings')));
+  await tap(t, find.byKey(const Key('settings-printer')));
 }
 
 /// Runs one flow; a failure is recorded with a screenshot and the next flow
@@ -218,10 +228,11 @@ Future<String?> startAndLogin(WidgetTester t) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.remove('auth_token');
   app.main();
-  final login = find.widgetWithText(ElevatedButton, 'Login');
-  final welcome = find.text('Start Ordering');
-  await waitFor(t, find.byWidgetPredicate((w) => w is ElevatedButton || w is Scaffold), what: 'first screen');
-  await settle(t, 1500);
+  const loginKey = Key('login-submit'), homeKey = Key('home-dashboard'), refusedKey = Key('device-approval');
+  final login = find.byKey(loginKey);
+  // The splash decides: sign-in screen, or Home when a session is kept.
+  await waitFor(t, find.byWidgetPredicate((w) => w.key == loginKey || w.key == homeKey), what: 'first screen after the splash');
+  await settle(t, 800);
   if (login.evaluate().isNotEmpty) {
     final fields = find.byType(TextField);
     await t.enterText(fields.at(0), user);
@@ -232,21 +243,18 @@ Future<String?> startAndLogin(WidgetTester t) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await settle(t, 300);
     await tap(t, login);
-    final refused = find.text('Your device ID');
-    await waitFor(t, find.byWidgetPredicate((w) => w is Text && (w.data == 'Your device ID' || w.data == 'Start Ordering')).hitTestable(), what: 'login result');
+    await waitFor(t, find.byWidgetPredicate((w) => w.key == refusedKey || w.key == homeKey).hitTestable(), what: 'login result');
     await settle(t, 600);
-    if (find.descendant(of: find.byType(AlertDialog), matching: refused).evaluate().isNotEmpty) {
-      final id = t.widget<SelectableText>(find.descendant(of: find.byType(AlertDialog), matching: find.byType(SelectableText))).data!;
+    if (find.byKey(refusedKey).evaluate().isNotEmpty) {
+      final id = t.widget<SelectableText>(find.descendant(of: find.byKey(refusedKey), matching: find.byKey(const Key('device-id')))).data!;
       await shot(t, 'device_not_approved');
       return id;
     }
   }
-  if (welcome.evaluate().isNotEmpty) {
-    await shot(t, 'welcome');
-    await tap(t, welcome, ms: 800);
-  }
-  await waitFor(t, find.byType(UserDataPage), what: 'Home');
+  await waitFor(t, find.byKey(homeKey), what: 'Home dashboard');
   await settle(t, 1500);
+  await shot(t, 'home');
+  await goHome(t);
   return null;
 }
 
@@ -259,15 +267,17 @@ Future<Map<String, dynamic>> findCustomer(String namePattern) async {
 }
 
 Future<void> openCustomer(WidgetTester t, Map<String, dynamic> cust, {required bool bill}) async {
-  final mode = find.byKey(Key(bill ? 'mode-bill' : 'mode-order'));
-  if (mode.evaluate().isNotEmpty) await tap(t, mode);
   final search = find.descendant(of: find.byType(UserDataPage), matching: find.byType(TextField)).first;
   await t.enterText(search, '${cust['cust_name']}');
   await settle(t, 1500);
   // A Text, not the search field that holds the same text.
   final name = find.byWidgetPredicate((w) => w is Text && w.data == '${cust['cust_name']}');
   await waitFor(t, name, what: 'customer ${cust['cust_code']} in the list');
-  await tap(t, name, ms: 1200);
+  // The card opens with New order / New bill (only the company's modules).
+  await tap(t, name, ms: 600);
+  final start = find.byKey(Key(bill ? 'cust-new-bill' : 'cust-new-order'));
+  await waitFor(t, start, what: bill ? 'New bill on the customer card' : 'New order on the customer card');
+  await tap(t, start, ms: 1200);
   await waitFor(t, find.byType(UserDetailsPage), what: 'cart page');
   await settle(t, 800);
 }
@@ -478,7 +488,7 @@ Future<void> flowEdit(WidgetTester t) async {
 
   Future<void> openEdit() async {
     await goHome(t);
-    await openDrawerItem(t, 'Order History');
+    await openHistory(t, bills: false);
     final tile = find.text('Order #$orderNo');
     await waitFor(t, tile, what: 'order $orderNo in history');
     await tap(t, tile, ms: 1500);
@@ -563,7 +573,7 @@ Future<void> flowPrinterSetup(WidgetTester t) async {
   // The logo through the app's own settings code (no gallery picker).
   await DeviceBillSettings().saveLogo(await makeLogo());
   await goHome(t);
-  await openDrawerItem(t, 'Settings');
+  await openPrinterSettings(t);
   await waitFor(t, find.byKey(const Key('logo-preview')), what: 'logo preview on Settings');
   await selectSegment(t, 'connection', 'Wi-Fi / LAN');
   await reveal(t, find.byKey(const Key('printer-host')));
@@ -688,7 +698,7 @@ Future<void> flowBills(WidgetTester t, String gst) async {
 
   // History → open → reprint.
   await goHome(t);
-  await openDrawerItem(t, 'Bills');
+  await openHistory(t, bills: true);
   final tile = find.text('${cash['bill_no']}');
   await waitFor(t, tile, what: 'bill ${cash['bill_no']} in history');
   await shot(t, 'bill_${gst}_history');

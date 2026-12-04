@@ -13,7 +13,10 @@ import 'package:ezbiz/Consts/consts.dart';
 import 'package:intl/intl.dart';
 
 class OrderHistoryPage extends StatefulWidget {
-  const OrderHistoryPage({Key? key}) : super(key: key);
+  const OrderHistoryPage({Key? key, this.embedded = false}) : super(key: key);
+
+  /// Shown inside the History tab: the tab draws the header.
+  final bool embedded;
 
   @override
   State<OrderHistoryPage> createState() => _OrderHistoryPageState();
@@ -276,7 +279,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: ColorScheme.light(
-              primary: Color(0xFF6C63FF),
+              primary: Color(0xFF0A8371),
               onPrimary: Colors.white,
             ),
           ),
@@ -311,7 +314,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: ColorScheme.light(
-              primary: Color(0xFF6C63FF),
+              primary: Color(0xFF0A8371),
               onPrimary: Colors.white,
             ),
           ),
@@ -350,13 +353,13 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
         decoration: BoxDecoration(
-          color: selected ? Color(0xFF6C63FF) : Color(0xFFEEEDFF),
+          color: selected ? Color(0xFF0A8371) : Color(0xFFEFFAF8),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.white : Color(0xFF6C63FF),
+            color: selected ? Colors.white : Color(0xFF0A8371),
             fontWeight: FontWeight.w600,
             fontSize: 13.sp,
           ),
@@ -374,7 +377,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Color(0xFF6C63FF).withOpacity(0.08),
+            color: Color(0xFF0A8371).withOpacity(0.08),
             blurRadius: 20,
             offset: Offset(0, 8),
           ),
@@ -398,14 +401,14 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
                 decoration: BoxDecoration(
-                  color: Color(0xFFEEEDFF),
+                  color: Color(0xFFEFFAF8),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   '$_subtotalCount Orders',
                   style: TextStyle(
                     fontSize: 12.sp,
-                    color: Color(0xFF6C63FF),
+                    color: Color(0xFF0A8371),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -419,8 +422,8 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                 child: _statCard(
                   "Total Amount",
                   "₹${_formatMoney(_subtotalTrxTotal)}",
-                  Color(0xFFEEEDFF),
-                  Color(0xFF6C63FF),
+                  Color(0xFFEFFAF8),
+                  Color(0xFF0A8371),
                 ),
               ),
               SizedBox(width: 12.w),
@@ -429,7 +432,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                   "Net Amount",
                   "₹${_formatMoney(_subtotalTrxNet)}",
                   Color(0xFFE8F5E9),
-                  Color(0xFF4CAF50),
+                  Color(0xFF0A8371),
                 ),
               ),
             ],
@@ -481,8 +484,8 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
   }
 
   Color _statusColor(String s) {
-    if (s == "Y") return Color(0xFF4CAF50);
-    if (s == "N") return Color(0xFFFF9800);
+    if (s == "Y") return Color(0xFF0A8371);
+    if (s == "N") return Color(0xFFE08D00);
     if (s == "C") return Colors.red;
     return Colors.grey;
   }
@@ -522,7 +525,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFF6C63FF).withOpacity(0.08)),
+          border: Border.all(color: const Color(0xFF0A8371).withOpacity(0.08)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.045),
@@ -579,7 +582,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                 style: TextStyle(
                   fontSize: 16.sp,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF6C63FF),
+                  color: const Color(0xFF0A8371),
                 ),
               ),
 
@@ -615,7 +618,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                     label: "Total",
                     value: _rupees(trxTotal),
                     bg: const Color(0xFFF3F0FF),
-                    fg: const Color(0xFF6C63FF),
+                    fg: const Color(0xFF0A8371),
                   ),
                 ),
                 SizedBox(width: 10.w),
@@ -632,7 +635,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                   height: 42.w,
                   width: 42.w,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8F9FE),
+                    color: const Color(0xFFF4F6F5),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
@@ -734,12 +737,12 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                     ),
                     decoration: BoxDecoration(
                       color:
-                          _fromDate != null ? Color(0xFFEEEDFF) : Colors.white,
+                          _fromDate != null ? Color(0xFFEFFAF8) : Colors.white,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color:
                             _fromDate != null
-                                ? Color(0xFF6C63FF)
+                                ? Color(0xFF0A8371)
                                 : Colors.black12,
                       ),
                     ),
@@ -751,7 +754,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                           size: 16.w,
                           color:
                               _fromDate != null
-                                  ? Color(0xFF6C63FF)
+                                  ? Color(0xFF0A8371)
                                   : Colors.black54,
                         ),
                         SizedBox(width: 8.w),
@@ -762,7 +765,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                             fontWeight: FontWeight.w600,
                             color:
                                 _fromDate != null
-                                    ? Color(0xFF6C63FF)
+                                    ? Color(0xFF0A8371)
                                     : Colors.black54,
                           ),
                         ),
@@ -781,12 +784,12 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                       horizontal: 12.w,
                     ),
                     decoration: BoxDecoration(
-                      color: _toDate != null ? Color(0xFFEEEDFF) : Colors.white,
+                      color: _toDate != null ? Color(0xFFEFFAF8) : Colors.white,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color:
                             _toDate != null
-                                ? Color(0xFF6C63FF)
+                                ? Color(0xFF0A8371)
                                 : Colors.black12,
                       ),
                     ),
@@ -798,7 +801,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                           size: 16.w,
                           color:
                               _toDate != null
-                                  ? Color(0xFF6C63FF)
+                                  ? Color(0xFF0A8371)
                                   : Colors.black54,
                         ),
                         SizedBox(width: 8.w),
@@ -809,7 +812,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                             fontWeight: FontWeight.w600,
                             color:
                                 _toDate != null
-                                    ? Color(0xFF6C63FF)
+                                    ? Color(0xFF0A8371)
                                     : Colors.black54,
                           ),
                         ),
@@ -844,9 +847,9 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
     return ScreenUtilInit(
       designSize: Size(375, 812),
       child: Scaffold(
-        backgroundColor: Color(0xFFF8F9FE),
-        appBar: AppBar(
-          backgroundColor: Color(0xFFF8F9FE),
+        backgroundColor: Color(0xFFF4F6F5),
+        appBar: widget.embedded ? null : AppBar(
+          backgroundColor: Color(0xFFF4F6F5),
           elevation: 0,
           leading: IconButton(
             icon: Icon(Icons.arrow_back, color: Colors.black87),
@@ -863,13 +866,13 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
           actions: [
             IconButton(
               onPressed: _refresh,
-              icon: Icon(Icons.refresh, color: Color(0xFF6C63FF)),
+              icon: Icon(Icons.refresh, color: Color(0xFF0A8371)),
             ),
           ],
         ),
         body: RefreshIndicator(
           onRefresh: _refresh,
-          color: Color(0xFF6C63FF),
+          color: Color(0xFF0A8371),
           child: Column(
             children: [
               _filtersBar(),
@@ -939,7 +942,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage>
                                           width: 24.w,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            color: Color(0xFF6C63FF),
+                                            color: Color(0xFF0A8371),
                                           ),
                                         ),
                                       ),

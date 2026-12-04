@@ -1,5 +1,6 @@
 // Display-only number formatting (§3.3). Never used to compute money: the
 // amounts come already calculated from money.dart / the server.
+import '../helper/money.dart' show toPaise;
 
 /// Indian digit grouping of a whole number: 214890 → "2,14,890".
 String indianGroup(int whole) {
@@ -19,12 +20,12 @@ String indianGroup(int whole) {
   return neg ? '-$s' : s;
 }
 
-/// Rupees (double) to whole paise for display, rounded half away from zero.
-int toPaise(num rupees) => (rupees * 100).round();
+/// Rupees to whole paise for display, with the app's canonical rounding.
+int displayPaise(num rupees) => toPaise(rupees.toDouble());
 
 /// "₹2,14,890.50" (always two decimals). [symbol] false drops the ₹.
 String formatRupees(num rupees, {bool symbol = true, bool decimals = true}) {
-  final p = toPaise(rupees);
+  final p = displayPaise(rupees);
   final neg = p < 0;
   final whole = p.abs() ~/ 100;
   final paise = (p.abs() % 100).toString().padLeft(2, '0');

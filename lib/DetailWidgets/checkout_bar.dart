@@ -1,6 +1,9 @@
-// lib/widgets/checkout_bar.dart
+// §6.8 cart review bottom bar: white panel with the primary button and the
+// total in a pill ("Place order · ₹200.01", "Continue to payment",
+// "Save changes"). [total] and [onPressed] are read by the tests.
+import 'package:ezbiz/ui/ui.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class CheckoutBar extends StatelessWidget {
   final double total;
@@ -12,90 +15,24 @@ class CheckoutBar extends StatelessWidget {
     Key? key,
     required this.total,
     required this.onPressed,
-    this.title = 'Generate Bill',
+    this.title = 'Place order',
   }) : super(key: key);
-
-  static final NumberFormat _moneyFormat = NumberFormat('#,##0.##');
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 12,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: SizedBox(
-          height: 56,
-          child: ElevatedButton(
-            onPressed: onPressed,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0A8371),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  height: 36,
-                  width: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.receipt_long_rounded,
-                    size: 20,
-                    color: Colors.white,
-                  ),
-                ),
-
-                const SizedBox(width: 12),
-
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ),
-
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.18),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    '₹${_moneyFormat.format(total)}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return Container(
+      padding: EdgeInsets.fromLTRB(AppSpace.gutter, 16, AppSpace.gutter, 16 + MediaQuery.paddingOf(context).bottom),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        boxShadow: [BoxShadow(color: Color(0x1416201D), offset: Offset(0, -10), blurRadius: 30)],
+      ),
+      child: AppButton(
+        key: const Key('checkout-action'),
+        label: title,
+        trailing: formatRupees(total),
+        trailingIcon: PhosphorIconsBold.arrowRight,
+        onPressed: onPressed,
       ),
     );
   }

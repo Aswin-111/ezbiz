@@ -80,20 +80,20 @@ void main() {
     (tester) async {
       await pumpCard(tester, item);
       expect(tester.takeException(), isNull); // no RenderFlex overflow
-      expect(find.text('Stock: 25'), findsOneWidget);
-      expect(find.text('118.0 / PCS'), findsOneWidget);
-      expect(find.text('Wholesale: 112.00'), findsOneWidget);
+      expect(find.text('25 in stock'), findsOneWidget);
+      expect(find.text('₹118.00 / PCS'), findsOneWidget);
+      expect(find.text('WS ₹112.00'), findsOneWidget);
       // Display text only: no input field in the card.
       expect(find.byType(EditableText), findsNothing);
       final ws = tester.widget<Text>(find.byKey(const Key('wholesale-rate')));
-      expect(ws.data, 'Wholesale: 112.00');
+      expect(ws.data, 'WS ₹112.00');
     },
   );
 
   testWidgets('card with no wholesale price shows a dash', (tester) async {
     await pumpCard(tester, {...item, 'item_price2': 0});
     expect(tester.takeException(), isNull);
-    expect(find.text('Wholesale: —'), findsOneWidget);
+    expect(find.text('WS —'), findsOneWidget);
   });
 
   test('wholesaleFor: own value, else catalogue by item_code, else 0', () {
@@ -156,7 +156,7 @@ void main() {
 
     final cardText =
         tester.widget<Text>(find.byKey(const Key('wholesale-rate'))).data!;
-    expect(cardText, 'Wholesale: 112.00');
+    expect(cardText, 'WS ₹112.00');
     String dialogWholesale() =>
         tester
             .widget<TextFormField>(
@@ -169,7 +169,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(ShopItemCard),
-        matching: find.byIcon(Icons.add),
+        matching: find.byKey(const Key('add-item')),
       ),
     );
     await tester.pumpAndSettle();
@@ -182,9 +182,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Re-open the line from the cart.
-    await tester.tap(find.byIcon(Icons.edit_outlined).first);
+    await tester.tap(find.byKey(const Key('cart-edit')).first);
     await tester.pumpAndSettle();
-    expect('Wholesale: ${dialogWholesale()}', cardText);
+    expect('WS ₹${dialogWholesale()}', cardText);
     Navigator.of(tester.element(find.text('Add'))).pop();
     await tester.pumpAndSettle();
 

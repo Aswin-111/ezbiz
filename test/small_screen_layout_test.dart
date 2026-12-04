@@ -175,7 +175,7 @@ void main() {
         api: mockApi((r) async => shopDetailsPage(catalogue, const {'page': 1, 'limit': 20})),
       )));
       await t.pumpAndSettle();
-      await t.tap(find.descendant(of: find.byType(ShopItemCard).first, matching: find.byIcon(Icons.add)));
+      await t.tap(find.descendant(of: find.byType(ShopItemCard).first, matching: find.byKey(const Key('add-item'))));
       await t.pumpAndSettle();
       await t.tap(find.widgetWithText(ElevatedButton, 'Add'));
       await t.pumpAndSettle();

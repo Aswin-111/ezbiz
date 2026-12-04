@@ -328,6 +328,8 @@ class StatusBadge extends StatelessWidget {
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(square ? 6 : AppRadius.pill)),
       child: Text(
         square ? label.toUpperCase() : label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: AppType.meta.copyWith(fontSize: square ? 10 : 11, fontWeight: square ? FontWeight.w800 : FontWeight.w700, letterSpacing: square ? 0.4 : 0, color: fg),
       ),
     );

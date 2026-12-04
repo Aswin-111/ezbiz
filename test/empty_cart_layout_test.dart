@@ -36,7 +36,7 @@ void main() {
       ));
       await t.pumpAndSettle();
       // The page opens on the catalogue; closing it shows the (empty) cart.
-      await t.tap(find.byIcon(Icons.close).first);
+      await t.tap(find.byKey(const Key('catalogue-close')).first);
       await t.pumpAndSettle();
       expect(find.text('Your cart is empty'), findsOneWidget, reason: 'keyboard $keyboard');
       final ex = t.takeException();

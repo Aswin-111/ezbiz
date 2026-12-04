@@ -106,7 +106,7 @@ class AmountText extends StatelessWidget {
         semanticsLabel: compactRupees(rupees),
       );
     }
-    final p = toPaise(rupees).abs();
+    final p = displayPaise(rupees).abs();
     final whole = indianGroup(p ~/ 100);
     final paise = (p % 100).toString().padLeft(2, '0');
     return Text.rich(

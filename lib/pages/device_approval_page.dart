@@ -63,7 +63,10 @@ class DeviceApprovalPage extends StatelessWidget {
       body: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 8, AppSpace.gutter, 16), children: [
+            // Not a lazy list: everything (the device ID included) is always built.
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 8, AppSpace.gutter, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Align(alignment: Alignment.centerLeft, child: SquareIconButton(icon: PhosphorIconsRegular.caretLeft, tooltip: 'Back', onPressed: () => Navigator.maybePop(context))),
               const SizedBox(height: 8),
               SizedBox(
@@ -94,6 +97,7 @@ class DeviceApprovalPage extends StatelessWidget {
               const SizedBox(height: 18),
               const _Steps(),
             ]),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 8, AppSpace.gutter, 20),

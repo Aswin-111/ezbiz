@@ -1,4 +1,5 @@
 // lib/pages/user_details_page.dart
+import 'package:ezbiz/DetailWidgets/cart_header.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -671,53 +672,14 @@ class _EditOrderPageState extends State<EditOrderPage>
   }
 
   PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      elevation: 0,
-      backgroundColor: Colors.white,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios, color: Colors.black),
-        // onPressed: () => Navigator.pop(context),
-        onPressed: () async {
-          final canPop = await _onWillPop();
-          if (canPop && mounted) Navigator.pop(context);
-        },
-      ),
-      title: Text(
-        _customer['name']?.toString().isNotEmpty == true
-            ? _customer['name'].toString()
-            : 'Edit Order',
-        style: const TextStyle(
-          color: Colors.black,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      actions: [
-        if (_addedItems.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0A8371),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '${_addedItems.length} items',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+    return CartHeader(
+      overline: 'EDITING ORDER #${widget.ordNo}',
+      title: _customer['name']?.toString().isNotEmpty == true ? _customer['name'].toString() : 'Edit Order',
+      custType: (_customer['type'] ?? '').toString(),
+      onBack: () async {
+        final canPop = await _onWillPop();
+        if (canPop && mounted) Navigator.pop(context);
+      },
     );
   }
 
@@ -760,7 +722,7 @@ class _EditOrderPageState extends State<EditOrderPage>
         if (!_isLoading && !_showShopDetails && _addedItems.isNotEmpty)
           CheckoutBar(
             total: _calculateTotal(),
-            title: 'Save Order',
+            title: 'Save changes',
             onPressed: _confirmSaveOrder,
           ),
       ],
@@ -836,6 +798,7 @@ class _EditOrderPageState extends State<EditOrderPage>
           wholesale: wholesaleRate(item),
           stock: stock,
           uom: uom,
+          inCart: _isItemAlreadyAdded(item),
           onAdd: () {
             if (_isItemAlreadyAdded(item)) {
               _showSuccessSnackBar(

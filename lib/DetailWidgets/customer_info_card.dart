@@ -1,5 +1,11 @@
-// lib/widgets/customer_info_card.dart
+// Customer card at the top of the catalogue / cart: white, monogram, name,
+// price-level badge (wholesale only; retail is the default), and the address
+// and phone when they exist — never "N/A". Collapses to [CustomerBar] while
+// the item search is typed into (small screens).
+import 'package:ezbiz/HomeWidgets/customer_list.dart' show isBlankValue;
+import 'package:ezbiz/ui/ui.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 class CustomerInfoCard extends StatelessWidget {
   final String custName;
@@ -17,90 +23,42 @@ class CustomerInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color badgeColor =
-        custType == 'W' ? const Color(0xFFA8352F) : const Color(0xFFFCA309);
-    String badgeText = custType == 'W' ? 'Wholesale' : 'Retail';
-
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0A8371), Color(0xFF0B9A85)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0A8371).withOpacity(0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  custName,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: badgeColor,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: badgeColor.withOpacity(0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
+    final address = isBlankValue(custAddress) ? '' : custAddress.trim();
+    final phone = isBlankValue(custPhone) ? '' : custPhone.trim();
+    final meta = AppType.num(AppType.meta.copyWith(fontWeight: FontWeight.w500));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 12, AppSpace.gutter, 4),
+      child: AppCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          MonogramTile(custName.isEmpty ? '?' : custName, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text(custName, style: AppType.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                if (custType == 'W') ...[const SizedBox(width: 6), const StatusBadge('Wholesale', tone: BadgeTone.amber, square: true)],
+              ]),
+              if (address.isNotEmpty || phone.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Row(children: [
+                  if (address.isNotEmpty) ...[
+                    const Icon(PhosphorIconsRegular.mapPin, size: 14, color: AppColors.ink500),
+                    const SizedBox(width: 4),
+                    Flexible(child: Text(address, style: meta, maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ],
-                ),
-                child: Text(
-                  badgeText,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ],
+                  if (address.isNotEmpty && phone.isNotEmpty) const SizedBox(width: 10),
+                  if (phone.isNotEmpty) ...[
+                    const Icon(PhosphorIconsRegular.phone, size: 14, color: AppColors.ink500),
+                    const SizedBox(width: 4),
+                    Text(phone, style: meta),
+                  ],
+                ]),
+              ],
+            ]),
           ),
-          const SizedBox(height: 12),
-          _infoRow(Icons.location_on_outlined, custAddress),
-          const SizedBox(height: 6),
-          _infoRow(Icons.phone_outlined, custPhone),
-        ],
+        ]),
       ),
-    );
-  }
-
-  Widget _infoRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: Colors.white70),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(fontSize: 14, color: Colors.white),
-          ),
-        ),
-      ],
     );
   }
 }

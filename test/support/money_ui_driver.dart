@@ -152,17 +152,17 @@ Future<void> tapDialogCancel(WidgetTester t) async {
 }
 
 Future<void> openFromCatalogue(WidgetTester t, String code) async {
-  await t.tap(find.descendant(of: shopCard(code), matching: find.byIcon(Icons.add)));
+  await t.tap(find.descendant(of: shopCard(code), matching: find.byKey(const Key('add-item'))));
   await t.pumpAndSettle();
 }
 
 Future<void> reopenFromCart(WidgetTester t, String code) async {
-  await t.tap(find.descendant(of: cartCard(code), matching: find.byIcon(Icons.edit_outlined)));
+  await t.tap(find.descendant(of: cartCard(code), matching: find.byKey(const Key('cart-edit'))));
   await t.pumpAndSettle();
 }
 
 Future<void> removeFromCart(WidgetTester t, String code) async {
-  await t.tap(find.descendant(of: cartCard(code), matching: find.byIcon(Icons.delete_outline)));
+  await t.tap(find.descendant(of: cartCard(code), matching: find.byKey(const Key('cart-delete'))));
   await t.pumpAndSettle();
   await t.tap(find.widgetWithText(ElevatedButton, 'Remove'));
   await t.pumpAndSettle();
@@ -191,7 +191,7 @@ Future<void> showCart(WidgetTester t) async {
   if (back.evaluate().isNotEmpty) {
     await t.tap(back);
   } else {
-    await t.tap(find.byIcon(Icons.close).first);
+    await t.tap(find.byKey(const Key('catalogue-close')).first);
   }
   await t.pumpAndSettle();
 }

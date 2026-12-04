@@ -299,7 +299,7 @@ Future<void> searchItem(WidgetTester t, Map<String, dynamic> item) async {
 
 Future<void> addItem(WidgetTester t, Map<String, dynamic> item, {required String qty, String? disc}) async {
   await searchItem(t, item);
-  await tap(t, find.descendant(of: shopCard('${item['item_code']}'), matching: find.byIcon(Icons.add)));
+  await tap(t, find.descendant(of: shopCard('${item['item_code']}'), matching: find.byKey(const Key('add-item'))));
   await waitFor(t, dialogField('Quantity'), what: 'item dialog');
   if (disc != null) await typeField(t, 'Discount', disc);
   await typeField(t, 'Quantity', qty);
@@ -316,7 +316,7 @@ Future<void> tapAdd(WidgetTester t) async {
 }
 
 Future<void> setQtyInCart(WidgetTester t, String code, String qty) async {
-  await tap(t, find.descendant(of: cartCard(code), matching: find.byIcon(Icons.edit_outlined)));
+  await tap(t, find.descendant(of: cartCard(code), matching: find.byKey(const Key('cart-edit'))));
   await waitFor(t, dialogField('Quantity'), what: 'item dialog (reopen)');
   await typeField(t, 'Quantity', qty);
   await tapAdd(t);
@@ -461,7 +461,7 @@ Future<void> flowCart(WidgetTester t) async {
   final screenTotal = checkoutTotal(t)!;
   final before = await apiGet('/order-reports', {'page': '1', 'limit': '5'});
   final maxBefore = (before['data'] as List).map((o) => (o as Map)['ord_no'] as num).fold<num>(0, (a, b) => b > a ? b : a);
-  await tap(t, find.text('Generate Bill'), ms: 1500);
+  await tap(t, find.text('Place order'), ms: 1500);
   await waitFor(t, find.byType(PdfPreviewScreen), seconds: 60, what: 'order PDF screen');
   await settle(t, 2000);
   await shot(t, 'order_pdf');
@@ -499,7 +499,7 @@ Future<void> flowEdit(WidgetTester t) async {
   }
 
   Future<void> save() async {
-    await tap(t, find.descendant(of: find.byType(CheckoutBar), matching: find.byType(ElevatedButton)));
+    await tap(t, find.byKey(const Key('checkout-action')));
     await waitFor(t, find.text('Save changes?'), what: 'save confirmation');
     await tap(t, find.widgetWithText(ElevatedButton, 'Save'));
     // Saved: the confirmation is gone and the edit page has closed.
@@ -521,7 +521,7 @@ Future<void> flowEdit(WidgetTester t) async {
       'before $origTotals / after $sameTotals');
 
   await openEdit();
-  await tap(t, find.descendant(of: cartCard(code), matching: find.byIcon(Icons.edit_outlined)));
+  await tap(t, find.descendant(of: cartCard(code), matching: find.byKey(const Key('cart-edit'))));
   await waitFor(t, dialogField('Quantity'));
   final discShown = d(fieldText(t, 'Discount'));
   check(f, 're-opened line keeps its discount (15)', discShown == 15, fieldText(t, 'Discount'));
@@ -614,13 +614,13 @@ Future<Map<String, dynamic>> makeBill(WidgetTester t, String gst, {required Stri
   await goHome(t);
   final balBefore = await findCustomer('${cashCust['cust_name']}');
   await openCustomer(t, cashCust, bill: true);
-  check(f, 'bill cart title says New Bill', find.textContaining('New Bill').evaluate().isNotEmpty);
+  check(f, 'bill cart title says New Bill', find.textContaining('NEW BILL').evaluate().isNotEmpty);
   await addItem(t, item, qty: '2');
   final rate = cartInitialRate(item, '${cashCust['cust_type'] ?? 'R'}');
   final expected = computeLine(qty: 2, rate: rate, tax: d(item['item_tax'])).totalPaise;
   final screenTotal = checkoutTotal(t);
   check(f, '$mode: cart total = money.dart', screenTotal != null && toPaise(screenTotal) == expected, 'screen $screenTotal, expected ${paiseToFixed(expected)}');
-  await tap(t, find.text('Save Bill').last);
+  await tap(t, find.text('Continue to payment').last);
   final warn = find.text(kBillConfirmText);
   check(f, '"can\'t edit" warning shown before saving', warn.evaluate().isNotEmpty);
   await shot(t, 'bill_${gst}_${mode}_warning');

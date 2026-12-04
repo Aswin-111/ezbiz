@@ -600,9 +600,9 @@ void main() {
       )));
       await tester.pumpAndSettle();
       expect(find.byType(ShopItemCard), findsWidgets);
-      expect(find.text('Stock: 12.5'), findsOneWidget,
-          reason: 'shown: ${tester.widgetList<Text>(find.textContaining('Stock: ')).take(2).map((t) => t.data)}');
-      expect(find.text('Stock: -2.25'), findsOneWidget);
+      expect(find.text('12.5 in stock'), findsOneWidget,
+          reason: 'shown: ${tester.widgetList<Text>(find.descendant(of: find.byKey(const Key('item-stock')), matching: find.byType(Text))).take(2).map((t) => t.data)}');
+      expect(find.text('Stock −2.25'), findsOneWidget);
     });
 
     testWidgets('edit-order: existing line dialog shows catalogue stock, not the ordered qty', (tester) async {
@@ -627,7 +627,7 @@ void main() {
         api: mockApi(catalogue(cat)),
       )));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.edit_outlined).first);
+      await tester.tap(find.byKey(const Key('cart-edit')).first);
       await tester.pumpAndSettle();
       final stock = tester.widget<TextField>(find.widgetWithText(TextField, 'Stock')).controller!.text;
       expect(stock, anyOf('120', '—', ''), reason: 'Stock field shows "$stock" (the ordered qty)');

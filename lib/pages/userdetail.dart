@@ -1,4 +1,7 @@
 // lib/pages/user_details_page.dart
+import 'package:ezbiz/DetailWidgets/cart_header.dart';
+import 'package:ezbiz/ui/ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -752,7 +755,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
       child: WillPopScope(
         onWillPop: _onWillPop,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF4F6F5),
+          backgroundColor: AppColors.ground,
           appBar: _buildAppBar(),
           body: Stack(
             children: [
@@ -766,55 +769,18 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   }
 
   PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      elevation: 0,
-      backgroundColor: Colors.white,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios, color: Colors.black),
-        // onPressed: () => Navigator.pop(context),
-        onPressed: () async {
-          final canPop = await _onWillPop();
-          if (canPop && mounted) Navigator.pop(context);
-        },
-      ),
-      title: Text(
-        widget.billMode
-            ? 'New Bill · ${asText(widget.userData['cust_name'], fallback: 'Customer')}'
-            : asText(widget.userData['cust_name'], fallback: 'Customer Details'),
-        style: const TextStyle(
-          color: Colors.black,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      actions: [
-        if (_addedItems.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0A8371),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '${_addedItems.length} items',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+    return CartHeader(
+      overline: widget.billMode ? 'NEW BILL' : 'NEW ORDER',
+      title: asText(widget.userData['cust_name'], fallback: 'Customer'),
+      custType: widget.custType,
+      onBack: () async {
+        final canPop = await _onWillPop();
+        if (canPop && mounted) Navigator.pop(context);
+      },
     );
   }
+
+  double get _cartUnits => _addedItems.fold<double>(0, (a, i) => a + asDouble(i['qty']));
 
   Widget _buildBody() {
     // CustomerInfoCard and ItemSearchBar are always in the tree so the
@@ -852,14 +818,33 @@ class _UserDetailsPageState extends State<UserDetailsPage>
             _fetchPage(page: 1);
           },
         ),
+        if (!typing)
+          CartViewChips(
+            showingCatalogue: _showShopDetails,
+            cartLines: _addedItems.length,
+            onCatalogue: () => setState(() => _showShopDetails = true),
+            onCart: () => setState(() => _showShopDetails = false),
+          ),
         SizedBox(height: typing ? 6 : 12),
         Expanded(
           child: _showShopDetails ? _buildShopDetailsView() : _buildCartView(),
         ),
+        // Catalogue: the floating cart bar leads to the review (hidden while typing).
+        if (_showShopDetails && _addedItems.isNotEmpty && !keyboardOpen)
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + MediaQuery.paddingOf(context).bottom),
+            child: CartBar(
+              actionKey: const Key('cart-review'),
+              lines: _addedItems.length,
+              units: _cartUnits,
+              total: _calculateTotal(),
+              onAction: () => setState(() => _showShopDetails = false),
+            ),
+          ),
         if (!_showShopDetails && _addedItems.isNotEmpty)
           CheckoutBar(
             total: _calculateTotal(),
-            title: widget.billMode ? 'Save Bill' : 'Generate Bill',
+            title: widget.billMode ? 'Continue to payment' : 'Place order',
             onPressed:
                 _isGeneratingBill
                     ? null
@@ -869,50 +854,16 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     );
   }
 
-  Widget _buildShopDetailsView() {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Available Items',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey[800],
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => setState(() => _showShopDetails = false),
-              ),
-            ],
-          ),
-        ),
-        Expanded(child: _buildItemList()),
-      ],
-    );
-  }
+  Widget _buildShopDetailsView() => _buildItemList();
 
   Widget _buildItemList() {
     // Show spinner in the list area only — search bar stays mounted above.
     if (_isFetchingItems) return const ListLoading();
 
     if (_filteredDetails.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.search_off, size: 64, color: Colors.grey[300]),
-            const SizedBox(height: 16),
-            Text(
-              'No items found',
-              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-            ),
-          ],
+      return const Center(
+        child: SingleChildScrollView(
+          child: EmptyState(image: 'assets/images/no_results.webp', icon: PhosphorIconsRegular.magnifyingGlass, title: 'No items found', body: 'Try another name or code.', imageSize: 120),
         ),
       );
     }
@@ -922,7 +873,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
       itemCount: itemCount,
       itemBuilder: (context, index) {
         if (index == _filteredDetails.length) {
@@ -941,6 +892,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           wholesale: wholesaleRate(item),
           stock: stock,
           uom: uom,
+          inCart: _isItemAlreadyAdded(item),
           onAdd: () {
             if (_isItemAlreadyAdded(item)) {
               _showSuccessSnackBar(
@@ -960,53 +912,44 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     if (_addedItems.isEmpty) {
       // Scrolls when the space left is shorter than the message (keyboard
       // open, small screens, large text) instead of overflowing.
-      return Center(
+      return const Center(
         child: SingleChildScrollView(
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.shopping_cart_outlined,
-              size: 80,
-              color: Colors.grey[300],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Your cart is empty',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey[600],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Tap the search bar to add items',
-              style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-            ),
-          ],
+          child: EmptyState(
+            image: 'assets/images/empty_cart.webp',
+            icon: PhosphorIconsRegular.shoppingCartSimple,
+            title: 'Your cart is empty',
+            body: 'Tap the search bar to add items',
+            imageSize: 120,
           ),
         ),
       );
     }
 
+    final units = _cartUnits;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(
-            'Your Cart',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey[800],
+          padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 4, 12, 6),
+          child: Row(children: [
+            Expanded(
+              child: Text(
+                '${_addedItems.length} ${_addedItems.length == 1 ? 'item' : 'items'} · ${formatQty(units)} ${units == 1 ? 'unit' : 'units'}',
+                key: const Key('cart-count'),
+                style: AppType.num(AppType.title),
+              ),
             ),
-          ),
+            TextButton.icon(
+              key: const Key('cart-add-items'),
+              onPressed: () => setState(() => _showShopDetails = true),
+              icon: const Icon(PhosphorIconsBold.plus, size: 16),
+              label: const Text('Add items'),
+            ),
+          ]),
         ),
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
             itemCount: _addedItems.length,
             itemBuilder: (context, index) {
               final item = _addedItems[index];

@@ -510,7 +510,7 @@ void main() {
     await t.pumpWidget(app(StockPage(compCode: '110111', custType: 'R', api: h.api)));
     await t.pumpAndSettle();
     expect(find.byType(ShopItemCard), findsOneWidget);
-    expect(find.descendant(of: find.byType(ShopItemCard), matching: find.byIcon(Icons.add)), findsNothing);
+    expect(find.descendant(of: find.byType(ShopItemCard), matching: find.byKey(const Key('add-item'))), findsNothing);
     // build() never shows _subtotalBar/_buildCartView: no way into a cart.
     expect(find.text('View Cart'), findsNothing);
     expect(find.byType(CartItemCard), findsNothing);

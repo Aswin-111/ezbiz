@@ -87,6 +87,12 @@ Future<void> shot(WidgetTester t, String name) async {
 
 Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
 
+/// Screens shot once per phase (redesign review), not on every visit.
+final _shotOnce = <String>{};
+Future<void> shotOnce(WidgetTester t, String name) async {
+  if (_shotOnce.add(name)) await shot(t, name);
+}
+
 /// Pumps real time until [f] finds something (the app talks to a real server).
 Future<void> waitFor(WidgetTester t, Finder f, {int seconds = 30, String? what}) async {
   final end = DateTime.now().add(Duration(seconds: seconds));
@@ -196,12 +202,15 @@ Future<void> openHistory(WidgetTester t, {required bool bills}) async {
   await tap(t, find.byKey(const Key('nav-history')));
   final seg = find.byKey(Key(bills ? 'history-bills' : 'history-orders'));
   if (seg.evaluate().isNotEmpty) await tap(t, seg);
+  await settle(t, 1200);
+  await shotOnce(t, bills ? 'history_bills' : 'history_orders');
 }
 
 /// Home's settings gear → Printer and bill logo.
 Future<void> openPrinterSettings(WidgetTester t) async {
   await tap(t, find.byKey(const Key('nav-home')));
   await tap(t, find.byKey(const Key('home-settings')));
+  await shotOnce(t, 'settings');
   await tap(t, find.byKey(const Key('settings-printer')));
 }
 
@@ -254,7 +263,10 @@ Future<String?> startAndLogin(WidgetTester t) async {
   await waitFor(t, find.byKey(homeKey), what: 'Home dashboard');
   await settle(t, 1500);
   await shot(t, 'home');
+  await tap(t, find.byKey(const Key('nav-insights')));
+  await shot(t, 'insights');
   await goHome(t);
+  await shot(t, 'customers');
   return null;
 }
 
@@ -277,6 +289,7 @@ Future<void> openCustomer(WidgetTester t, Map<String, dynamic> cust, {required b
   await tap(t, name, ms: 600);
   final start = find.byKey(Key(bill ? 'cust-new-bill' : 'cust-new-order'));
   await waitFor(t, start, what: bill ? 'New bill on the customer card' : 'New order on the customer card');
+  await shotOnce(t, 'customer_card_open');
   await tap(t, start, ms: 1200);
   await waitFor(t, find.byType(UserDetailsPage), what: 'cart page');
   await settle(t, 800);

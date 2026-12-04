@@ -84,6 +84,9 @@ class _AppShellState extends State<AppShell> {
           if (!didPop) _select(ShellTab.home);
         },
         child: Scaffold(
+          // Each tab page handles the keyboard itself; resizing here too would
+          // take the keyboard's height off twice.
+          resizeToAvoidBottomInset: false,
           backgroundColor: AppColors.ground,
           body: Stack(children: [
             Positioned.fill(
@@ -92,7 +95,7 @@ class _AppShellState extends State<AppShell> {
                 children: [
                   for (final t in ShellTab.values)
                     _built.contains(t)
-                        ? MediaQuery.removePadding(context: context, removeBottom: false, child: _TabBody(child: _page(t)))
+                        ? _TabBody(child: _page(t))
                         : const SizedBox.shrink(),
                 ],
               ),

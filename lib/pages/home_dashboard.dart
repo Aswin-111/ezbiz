@@ -332,7 +332,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ],
         ]),
         const SizedBox(height: 10),
-        WeekColumns(values: s.weekSales, labels: [for (final d in s.week) DateFormat('EEE').format(d)], highlight: 6),
+        // No chart without data (§7): a line of text instead.
+        if (s.weekTotal > 0)
+          WeekColumns(values: s.weekSales, labels: [for (final d in s.week) DateFormat('EEE').format(d)], highlight: 6)
+        else
+          Padding(
+            key: const Key('week-empty'),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('No sales yet this week. Orders and bills will show here day by day.', style: AppType.meta.copyWith(fontWeight: FontWeight.w500)),
+          ),
       ]),
     );
   }

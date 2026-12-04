@@ -81,7 +81,7 @@ class AppButton extends StatelessWidget {
       mainAxisAlignment: trailing != null ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
       children: [
         if (trailing != null) const SizedBox(width: 12),
-        if (icon != null) ...[Icon(icon, size: 20, color: variant == AppButtonVariant.primary && !disabled ? AppColors.amber400 : fg), const SizedBox(width: 10)],
+        if (icon != null) ...[Icon(icon, size: size == AppButtonSize.lg ? 20 : 18, color: variant == AppButtonVariant.primary && !disabled ? AppColors.amber400 : fg), SizedBox(width: size == AppButtonSize.lg ? 10 : 8)],
         if (trailing != null) Expanded(child: label) else Flexible(child: label),
         if (trailingIcon != null && trailing == null) ...[const SizedBox(width: 10), Icon(trailingIcon, size: 20, color: fg)],
         if (trailing != null)
@@ -107,7 +107,7 @@ class AppButton extends StatelessWidget {
     final box = Container(
       height: height,
       width: expand ? double.infinity : null,
-      padding: EdgeInsets.only(left: trailing != null ? 8 : 20, right: trailing != null ? 8 : 20),
+      padding: EdgeInsets.symmetric(horizontal: trailing != null ? 8 : (size == AppButtonSize.lg ? 20 : 12)),
       decoration: BoxDecoration(
         gradient: gradient,
         color: gradient == null ? bg : null,

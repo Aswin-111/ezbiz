@@ -56,19 +56,25 @@ class CartItemCard extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: 8),
-              AmountText(asDouble(item['subtotal']), size: 15, key: const Key('cart-line-total')),
-              IconButton(
-                key: const Key('cart-edit'),
-                tooltip: 'Edit item',
-                icon: const Icon(PhosphorIconsRegular.pencilSimple, size: 20, color: AppColors.teal700),
-                onPressed: onEdit,
-              ),
-              IconButton(
-                key: const Key('cart-delete'),
-                tooltip: 'Remove item',
-                icon: const Icon(PhosphorIconsRegular.trash, size: 20, color: AppColors.dangerText),
-                onPressed: onDelete,
-              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                AmountText(asDouble(item['subtotal']), size: 15, key: const Key('cart-line-total')),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    key: const Key('cart-edit'),
+                    tooltip: 'Edit item',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(PhosphorIconsRegular.pencilSimple, size: 20, color: AppColors.teal700),
+                    onPressed: onEdit,
+                  ),
+                  IconButton(
+                    key: const Key('cart-delete'),
+                    tooltip: 'Remove item',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(PhosphorIconsRegular.trash, size: 20, color: AppColors.dangerText),
+                    onPressed: onDelete,
+                  ),
+                ]),
+              ]),
             ]),
           ),
         ),

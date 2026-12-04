@@ -182,12 +182,9 @@ class CustomerCard extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: EdgeInsets.all(expanded ? 13 : 14),
-            child: AnimatedSize(
-              duration: reduce ? Duration.zero : AppMotion.standard,
-              curve: AppMotion.standardCurve,
-              alignment: Alignment.topCenter,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [row, if (expanded) actions]),
-            ),
+            // No AnimatedSize here: inside a lazy list it can re-dirty itself
+            // during layout.
+            child: Column(mainAxisSize: MainAxisSize.min, children: [row, if (expanded) actions]),
           ),
         ),
       ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:ezbiz/pages/order_detail.dart';
 import 'package:ezbiz/services/api_client.dart';
+import 'package:ezbiz/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,8 +22,15 @@ Widget _wrap(Widget child) => ScreenUtilInit(
   child: MaterialApp(home: child),
 );
 
-IconButton _button(WidgetTester t, String key) =>
-    t.widget<IconButton>(find.byKey(Key(key)));
+AppButton _button(WidgetTester t, String key) =>
+    t.widget<AppButton>(find.byKey(Key(key)));
+
+/// The tooltip wrapping the keyed action button.
+String? _tooltip(WidgetTester t, String key) => t
+    .widget<Tooltip>(
+      find.ancestor(of: find.byKey(Key(key)), matching: find.byType(Tooltip)).first,
+    )
+    .message;
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -76,7 +84,7 @@ void main() {
     expect(_button(tester, 'order-edit').onPressed, isNull);
     expect(_button(tester, 'order-delete').onPressed, isNull);
     expect(
-      _button(tester, 'order-edit').tooltip,
+      _tooltip(tester, 'order-edit'),
       'Cancelled in the billing software',
     );
   });
@@ -126,6 +134,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Order Totals'), findsOneWidget);
+    expect(find.text('SUMMARY'), findsOneWidget); // totals card rendered
   });
 }

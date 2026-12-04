@@ -7,10 +7,10 @@ import 'package:flutter/painting.dart';
 /// §3.1 colour.
 abstract final class AppColors {
   static const teal900 = Color(0xFF065A4C);
-  static const teal800 = Color(0xFF08705F);
+  static const teal800 = Color(0xFF086C5C);
   /// Primary: links, selected chips, active nav icon, focus text.
-  static const teal700 = Color(0xFF0A8371);
-  static const teal600 = Color(0xFF0B9A85);
+  static const teal700 = Color(0xFF097B6A);
+  static const teal600 = Color(0xFF0A8573);
   /// Logo teal: focus border, chart lines, success check. Never under white text.
   static const teal500 = Color(0xFF0BAE98);
   static const teal400 = Color(0xFF3CC4B0);
@@ -23,10 +23,10 @@ abstract final class AppColors {
   static const heroTop = Color(0xFFE4F7F3);
   static const weekCardBorder = Color(0xFFCDEFE8);
 
-  static const buttonTop = Color(0xFF0A8A77);
+  static const buttonTop = Color(0xFF0A8573);
   static const buttonBottom = Color(0xFF097A68);
 
-  static const amber700 = Color(0xFF9A5A00);
+  static const amber700 = Color(0xFF945600);
   static const amber600 = Color(0xFFE08D00);
   /// Logo amber: badges, dots, highlights. Never as text on white.
   static const amber500 = Color(0xFFFCA309);
@@ -39,8 +39,10 @@ abstract final class AppColors {
   static const ink900 = Color(0xFF16201D);
   static const ink700 = Color(0xFF3A4643);
   static const ink500 = Color(0xFF5E6B67);
-  /// Placeholders and disabled icons only.
-  static const ink400 = Color(0xFF8A9592);
+  /// Quiet text: placeholders, helper notes, chart axes and day labels,
+  /// "(optional)", cancelled rows; also disabled icons and text. Darkened to
+  /// pass WCAG 4.5:1 on ground, surfaceAlt and surface (test/contrast_test.dart).
+  static const ink400 = Color(0xFF687370);
   static const logoGrey = Color(0xFF606060);
 
   static const line = Color(0xFFE2E8E5);
@@ -77,7 +79,7 @@ abstract final class AppGradients {
   static const todayCard = LinearGradient(
     begin: Alignment(-0.42, -0.9),
     end: Alignment(0.42, 0.9),
-    colors: [Color(0xFF0A8A77), Color(0xFF0A8371), Color(0xFF08705F)],
+    colors: [Color(0xFF0A8573), Color(0xFF0A8371), Color(0xFF08705F)],
   );
   static const primaryButton = LinearGradient(
     begin: Alignment.topCenter,

@@ -88,7 +88,7 @@ class AppButton extends StatelessWidget {
           Container(
             height: height - 16,
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: const Color(0x24FFFFFF), borderRadius: BorderRadius.circular(13)),
+            decoration: BoxDecoration(color: const Color(0x24000000), borderRadius: BorderRadius.circular(13)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(trailing!, style: text.copyWith(color: fg, fontWeight: FontWeight.w800, fontFeatures: AppType.tabular)),
               if (trailingIcon != null) ...[const SizedBox(width: 6), Icon(trailingIcon, size: 18, color: AppColors.amber400)],

@@ -56,8 +56,9 @@ class _PressableState extends State<Pressable> {
   }
 }
 
-/// §3.3 amount: ₹ at ~55 % size and 70 % opacity, whole rupees full size,
-/// .paise at ~55 % size and 55 % opacity. Indian grouping, tabular figures.
+/// §3.3 amount: ₹ and .paise at ~55 % size in a softer solid tone (not
+/// opacity, which drops small text below WCAG 4.5:1), whole rupees full size.
+/// Indian grouping, tabular figures.
 class AmountText extends StatelessWidget {
   const AmountText(
     this.rupees, {
@@ -82,6 +83,22 @@ class AmountText extends StatelessWidget {
   final bool showPaise;
   final double? tracking;
 
+  /// Default ₹ colour: ink900 → ink700, white → 95 % white (on teal), any
+  /// other colour unchanged. Each passes 4.5:1 wherever [color] does.
+  static Color symbolFor(Color color) => switch (color) {
+        AppColors.ink900 => AppColors.ink700,
+        AppColors.surface => const Color(0xF2FFFFFF),
+        _ => color,
+      };
+
+  /// Default .paise colour: ink900 → ink500, white → 90 % white, any other
+  /// colour unchanged.
+  static Color paiseFor(Color color) => switch (color) {
+        AppColors.ink900 => AppColors.ink500,
+        AppColors.surface => const Color(0xE6FFFFFF),
+        _ => color,
+      };
+
   @override
   Widget build(BuildContext context) {
     final base = TextStyle(
@@ -100,7 +117,7 @@ class AmountText extends StatelessWidget {
       final c = compactRupees(rupees, symbol: false);
       return Text.rich(
         TextSpan(children: [
-          TextSpan(text: rupees < 0 ? '−₹' : '₹', style: small.copyWith(color: symbolColor ?? color.withValues(alpha: 0.7))),
+          TextSpan(text: rupees < 0 ? '−₹' : '₹', style: small.copyWith(color: symbolColor ?? symbolFor(color))),
           TextSpan(text: c.replaceFirst('−', ''), style: base),
         ]),
         semanticsLabel: compactRupees(rupees),
@@ -111,9 +128,9 @@ class AmountText extends StatelessWidget {
     final paise = (p % 100).toString().padLeft(2, '0');
     return Text.rich(
       TextSpan(children: [
-        TextSpan(text: rupees < 0 ? '−₹' : '₹', style: small.copyWith(color: symbolColor ?? color.withValues(alpha: 0.7))),
+        TextSpan(text: rupees < 0 ? '−₹' : '₹', style: small.copyWith(color: symbolColor ?? symbolFor(color))),
         TextSpan(text: whole, style: base),
-        if (showPaise) TextSpan(text: '.$paise', style: small.copyWith(color: paiseColor ?? color.withValues(alpha: 0.55))),
+        if (showPaise) TextSpan(text: '.$paise', style: small.copyWith(color: paiseColor ?? paiseFor(color))),
       ]),
       semanticsLabel: plain,
       maxLines: 1,

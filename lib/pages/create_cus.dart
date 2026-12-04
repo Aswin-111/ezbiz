@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/helper/helper.dart';
+import 'package:ezbiz/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:http/http.dart' as http;
@@ -71,7 +72,7 @@ final response = await http.post(
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(data['message'] ?? 'Customer created successfully'),
-              backgroundColor: Colors.green,
+              backgroundColor: AppColors.teal700,
             ),
           );
           Navigator.pop(context, true);
@@ -84,7 +85,7 @@ final response = await http.post(
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.dangerText,
           ),
         );
       }
@@ -368,7 +369,7 @@ final response = await http.post(
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(
-          color: Colors.grey[400],
+          color: AppColors.ink400,
           fontSize: 15,
         ),
         prefixIcon: Icon(icon, color: const Color(0xFF08705F), size: 22),

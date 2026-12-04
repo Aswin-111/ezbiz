@@ -190,7 +190,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 child: const Text("Cancel"),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.dangerText),
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text("Delete"),
               ),

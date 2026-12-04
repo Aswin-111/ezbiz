@@ -16,7 +16,7 @@ class TodayStat {
   final bool dot;
 }
 
-/// Teal "Today" card: overline + date chip, the amount (₹ in amber400, paise
+/// Teal "Today" card: overline + date chip, the amount (₹ in amber200, paise
 /// white 72 %), trend chip, white hairline, three stats. No glows, no rings.
 class TodayCard extends StatelessWidget {
   const TodayCard({super.key, required this.amount, required this.dateLabel, this.trendPercent, this.stats = const [], this.title = "TODAY'S SALES", this.trendSuffix = 'vs yesterday'});
@@ -30,7 +30,7 @@ class TodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chip = BoxDecoration(color: const Color(0x29FFFFFF), borderRadius: BorderRadius.circular(AppRadius.pill));
+    final chip = BoxDecoration(color: const Color(0x24000000), borderRadius: BorderRadius.circular(AppRadius.pill));
     final chipText = AppType.meta.copyWith(color: AppColors.surface, fontWeight: FontWeight.w700);
     final up = (trendPercent ?? 0) >= 0;
     return Container(
@@ -50,7 +50,7 @@ class TodayCard extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: AmountText(amount, size: 40, color: AppColors.surface, symbolColor: AppColors.amber400, paiseColor: const Color(0xB8FFFFFF), tracking: -1.2),
+          child: AmountText(amount, size: 40, color: AppColors.surface, symbolColor: AppColors.amber200, paiseColor: const Color(0xB8FFFFFF), tracking: -1.2),
         ),
         if (trendPercent != null) ...[
           const SizedBox(height: 6),

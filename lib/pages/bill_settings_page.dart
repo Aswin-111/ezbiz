@@ -250,7 +250,7 @@ class _BillSettingsPageState extends State<BillSettingsPage> {
       );
 
   Widget _cardButton({required Key key, required String label, required VoidCallback? onTap}) => Material(
-        color: const Color(0x1FFFFFFF),
+        color: const Color(0x1F000000),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0x2EFFFFFF))),
         child: InkWell(
           key: key,

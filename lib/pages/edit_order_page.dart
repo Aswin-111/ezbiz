@@ -771,7 +771,7 @@ class _EditOrderPageState extends State<EditOrderPage>
             const SizedBox(height: 16),
             Text(
               'No items found',
-              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+              style: TextStyle(fontSize: 16, color: AppColors.ink500),
             ),
           ],
         ),
@@ -834,13 +834,13 @@ class _EditOrderPageState extends State<EditOrderPage>
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey[600],
+                color: AppColors.ink500,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Tap below to add items',
-              style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+              style: TextStyle(fontSize: 14, color: AppColors.ink500),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
@@ -887,7 +887,7 @@ class _EditOrderPageState extends State<EditOrderPage>
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Add Items'),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF0A8371),
+                  foregroundColor: AppColors.teal700,
                 ),
               ),
             ],
@@ -1116,12 +1116,12 @@ class _EditOrderPageState extends State<EditOrderPage>
                 onPressed: () => Navigator.pop(context),
                 child: Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.grey[600]),
+                  style: TextStyle(color: AppColors.ink500),
                 ),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
+                  backgroundColor: AppColors.dangerText,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),

@@ -20,10 +20,10 @@ void main() {
     expect(spans[0].style!.fontSize, closeTo(22, 0.01));
     expect(spans[1].style!.fontSize, 40);
     expect(spans[2].style!.fontSize, closeTo(22, 0.01));
-    // ₹ at 70 % opacity, paise at 55 %.
-    expect(spans[0].style!.color!.a, closeTo(0.7, 0.01));
-    expect(spans[1].style!.color!.a, closeTo(1.0, 0.01));
-    expect(spans[2].style!.color!.a, closeTo(0.55, 0.01));
+    // ₹ and paise in softer solid inks (opacity would fail WCAG 4.5:1).
+    expect(spans[0].style!.color, AppColors.ink700);
+    expect(spans[1].style!.color, AppColors.ink900);
+    expect(spans[2].style!.color, AppColors.ink500);
     // Tabular figures on the number.
     expect(spans[1].style!.fontFeatures, contains(const FontFeature.tabularFigures()));
     expect(find.text('₹2,14,890.50'), findsOneWidget);
@@ -48,6 +48,13 @@ void main() {
     final spans = _spans(t);
     expect(spans[0].style!.color, AppColors.amber400);
     expect(spans[2].style!.color, const Color(0xB8FFFFFF));
+  });
+
+  testWidgets('white amounts (on teal) default to 95 % / 90 % white', (t) async {
+    await t.pumpWidget(_wrap(const AmountText(10.25, color: Colors.white)));
+    final spans = _spans(t);
+    expect(spans[0].style!.color, const Color(0xF2FFFFFF));
+    expect(spans[2].style!.color, const Color(0xE6FFFFFF));
   });
 
   testWidgets('compact form for KPIs', (t) async {

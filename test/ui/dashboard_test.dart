@@ -35,9 +35,9 @@ void main() {
       for (final s in ['Bills', '38', 'Collected', '₹1.9L', 'Due', '₹24.9k']) {
         expect(find.text(s), findsOneWidget, reason: s);
       }
-      // ₹ in amber400 on the card.
+      // ₹ in amber200 on the card (amber400 fails WCAG on teal).
       final amount = t.widget<Text>(find.text('₹2,14,890.50'));
-      expect(((amount.textSpan! as TextSpan).children!.first as TextSpan).style!.color, AppColors.amber400);
+      expect(((amount.textSpan! as TextSpan).children!.first as TextSpan).style!.color, AppColors.amber200);
     });
 
     testWidgets('negative trend says "down" and no stats/trend is fine', (t) async {

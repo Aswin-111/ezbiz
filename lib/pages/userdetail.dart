@@ -1,5 +1,8 @@
 // lib/pages/user_details_page.dart
 import 'package:ezbiz/DetailWidgets/item_sheet.dart';
+import 'package:ezbiz/DetailWidgets/order_placed_overlay.dart';
+import 'package:ezbiz/pages/order_detail.dart';
+import 'package:ezbiz/DetailWidgets/cart_summary_card.dart';
 import 'package:ezbiz/DetailWidgets/cart_header.dart';
 import 'package:ezbiz/ui/ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -366,7 +369,16 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           // retry is idempotent.
           _submitter.markCompleted();
           _showSuccessSnackBar('Order submitted successfully!');
-          _navigateToPdfPreview(file);
+          // Short success overlay, then the same PDF screen as before
+          // ("View order" during it opens the order instead).
+          final ordNo = result.response!.headers['x-order-no'];
+          final view = await showOrderPlaced(context, orderNo: ordNo);
+          if (!mounted) return;
+          if (view && int.tryParse(ordNo ?? '') != null) {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailPage(ordNo: int.parse(ordNo!))));
+          } else {
+            _navigateToPdfPreview(file);
+          }
         case OrderSubmitStatus.retryable:
           if (mounted) _showRetrySnackBar(result.message ?? kCantReachServer);
         case OrderSubmitStatus.rejected:
@@ -405,29 +417,14 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     // A retry reuses the payment already chosen (and the same client_bill_id).
     var payment = _pendingPayment;
     if (payment == null) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder:
-            (ctx) => AlertDialog(
-              title: const Text('Save bill?'),
-              content: const Text(kBillConfirmText),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Save'),
-                ),
-              ],
-            ),
-      );
-      if (ok != true || !mounted) return;
+      // The warning sits next to "Swipe to save bill" on the payment sheet
+      // (it replaced the "Save bill?" dialog); the swipe is the confirmation.
       payment = await showPaymentSheet(
         context,
         totalPaise: cartTotalPaise(_addedItems),
         oldBalancePaise: _oldBalancePaise,
+        customerName: asText(widget.userData['cust_name']),
+        confirmText: kBillConfirmText,
       );
       if (payment == null || !mounted) return;
       _pendingPayment = payment;
@@ -951,8 +948,9 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
-            itemCount: _addedItems.length,
+            itemCount: _addedItems.length + 1,
             itemBuilder: (context, index) {
+              if (index == _addedItems.length) return CartSummaryCard(lines: _addedItems);
               final item = _addedItems[index];
               return CartItemCard(
                 item: item,

@@ -293,11 +293,15 @@ class _SwipeToConfirmState extends State<SwipeToConfirm> with SingleTickerProvid
             Center(
               child: Opacity(
                 opacity: (1 - progress * 1.4).clamp(0.0, 1.0),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text(widget.label, style: AppType.title.copyWith(color: widget.enabled ? AppColors.surface : AppColors.ink400)),
-                  const SizedBox(width: 8),
-                  Text('›››', style: AppType.title.copyWith(color: widget.enabled ? const Color(0x99FFFFFF) : AppColors.ink400)),
-                ]),
+                child: Padding(
+                  // Clear of the thumb on the left; shrinks with an ellipsis.
+                  padding: const EdgeInsets.only(left: _thumb + _pad * 2, right: 12),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.title.copyWith(color: widget.enabled ? AppColors.surface : AppColors.ink400))),
+                    const SizedBox(width: 8),
+                    Text('›››', style: AppType.title.copyWith(color: widget.enabled ? const Color(0x99FFFFFF) : AppColors.ink400)),
+                  ]),
+                ),
               ),
             ),
             Positioned(

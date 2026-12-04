@@ -71,8 +71,6 @@ Future<void> openBillCart(WidgetTester t, BillServer s, {Map<String, dynamic>? u
 Future<void> confirmAndPay(WidgetTester t, {PayMode? mode, String? amount}) async {
   await t.tap(find.text('Continue to payment').last);
   await t.pumpAndSettle();
-  await t.tap(find.text('Save'));
-  await t.pumpAndSettle();
   if (mode != null) {
     await t.tap(find.text(mode.label));
     await t.pumpAndSettle();
@@ -81,10 +79,15 @@ Future<void> confirmAndPay(WidgetTester t, {PayMode? mode, String? amount}) asyn
     await t.enterText(find.byKey(const Key('amount-received')), amount);
     await t.pump();
   }
-  await t.tap(find.byKey(const Key('pay-confirm')));
+  await swipeToSave(t);
   // Pump briefly: error SnackBars disappear after 1.2 s.
   await t.pump();
   await t.pump(const Duration(milliseconds: 300));
+}
+
+/// "Swipe to save bill": drag the thumb all the way (replaces tapping Save).
+Future<void> swipeToSave(WidgetTester t) async {
+  await t.drag(find.byKey(const Key('pay-confirm')), const Offset(1000, 0));
 }
 
 String keyText(WidgetTester t, String key) => (t.widget<Text>(find.byKey(Key(key)))).data!;
@@ -190,8 +193,6 @@ void main() {
       await t.tap(find.text('Continue to payment'));
       await t.pumpAndSettle();
       expect(find.text(kBillConfirmText), findsOneWidget);
-      await t.tap(find.text('Save'));
-      await t.pumpAndSettle();
 
       // Cash: full total; balances from display_balance (500).
       expect(keyText(t, 'pay-old'), '₹500.00');
@@ -207,7 +208,7 @@ void main() {
       await t.enterText(find.byKey(const Key('amount-received')), '18.50');
       await t.pump();
       expect(keyText(t, 'pay-new'), '₹599.50'); // 500 + 118 − 18.50
-      await t.tap(find.byKey(const Key('pay-confirm')));
+      await swipeToSave(t);
       await t.pumpAndSettle();
 
       expect(s.bills, hasLength(1));
@@ -228,9 +229,7 @@ void main() {
       await openBillCart(t, s);
       await t.tap(find.text('Continue to payment'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Save'));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('pay-confirm')));
+      await swipeToSave(t);
       await t.pump();
       // While the first save is in flight the button is disabled and a second press does nothing.
       final bar = t.widget<CheckoutBar>(find.byType(CheckoutBar));
@@ -282,8 +281,6 @@ void main() {
       final s = BillServer();
       await openBillCart(t, s, user: wire({'cust_code': 1001, 'cust_name': 'X', 'cust_phone': 9800000000, 'old_bal': '250.5'}) as Map<String, dynamic>);
       await t.tap(find.text('Continue to payment'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Save'));
       await t.pumpAndSettle();
       expect(keyText(t, 'pay-old'), '₹250.50'); // falls back to old_bal
       expect(t.takeException(), isNull);

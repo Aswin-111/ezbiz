@@ -34,6 +34,7 @@ import 'package:ezbiz/billing/bill_document.dart';
 import 'package:ezbiz/billing/bill_pdf.dart';
 import 'package:ezbiz/billing/company.dart';
 import 'package:ezbiz/billing/device_settings.dart';
+import 'package:ezbiz/billing/payment_sheet.dart';
 import 'package:ezbiz/helper/cart_formulas.dart';
 import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/main.dart' as app;
@@ -637,8 +638,9 @@ Future<Map<String, dynamic>> makeBill(WidgetTester t, String gst, {required Stri
   final warn = find.text(kBillConfirmText);
   check(f, '"can\'t edit" warning shown before saving', warn.evaluate().isNotEmpty);
   await shot(t, 'bill_${gst}_${mode}_warning');
-  await tap(t, find.widgetWithText(ElevatedButton, 'Save').last, ms: 800);
+  // The warning sits next to the swipe on the payment sheet (no dialog).
   await waitFor(t, find.byKey(const Key('pay-confirm')), what: 'payment sheet');
+  check(f, '"can't edit" warning next to the swipe', find.descendant(of: find.byType(PaymentSheet), matching: find.text(kBillConfirmText)).evaluate().isNotEmpty);
   if (mode != 'Cash') await tap(t, find.text(mode));
   if (received != null) {
     await t.enterText(find.byKey(const Key('amount-received')), received);
@@ -647,7 +649,9 @@ Future<Map<String, dynamic>> makeBill(WidgetTester t, String gst, {required Stri
   String keyText(String k) => t.widget<Text>(find.byKey(Key(k))).data ?? '';
   final shownNew = keyText('pay-new');
   await shot(t, 'bill_${gst}_${mode}_payment');
-  await tap(t, find.byKey(const Key('pay-confirm')), ms: 1500);
+  // Swipe to save bill: drag the thumb to the end of the track.
+  await t.drag(find.byKey(const Key('pay-confirm')), const Offset(1200, 0));
+  await settle(t, 1500);
   await waitFor(t, find.byType(BillViewPage), seconds: 60, what: 'bill view');
   await settle(t, 1500);
   await shot(t, 'bill_${gst}_${mode}_saved');

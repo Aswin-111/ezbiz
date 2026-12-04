@@ -17,7 +17,7 @@ void main() {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec.contains('assets/anim/'), isFalse);
     for (final pkg in ['video_player', 'chewie', 'better_player', 'media_kit', 'lottie_player']) {
-      expect(RegExp(r'^\s+' + pkg + ':', multiLine: true).hasMatch(pubspec), isFalse, reason: pkg);
+      expect(RegExp('^\\s+$pkg:', multiLine: true).hasMatch(pubspec), isFalse, reason: pkg);
     }
   });
 

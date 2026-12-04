@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Date filter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0A8371;text-decoration:none}a:hover{color:#08705F}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F4F6F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #16201D; font-variant-numeric: tabular-nums">
+  <div style="padding: 52px 20px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="height: 34px; width: 140px; border-radius: 10px; background: #E2E8E5"></div>
+    <div style="height: 44px; border-radius: 14px; background: #FFFFFF"></div>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(16,28,25,0.5)"></div>
+
+  <div role="dialog" aria-label="Choose dates" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 20px 26px; border-radius: 28px 28px 0 0; background: #FFFFFF; box-shadow: 0 -12px 40px rgba(16,28,25,0.18); display: flex; flex-direction: column; gap: 14px">
+    <span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #E2E8E5"></span>
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <span style="font-size: 20px; font-weight: 800; letter-spacing: -0.3px">Choose dates</span>
+      <button style="height: 32px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: #0A8371; font-size: 13px; font-weight: 700">Reset</button>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <button style="height: 34px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 12px; font-weight: 700">Today</button>
+      <button style="height: 34px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 12px; font-weight: 700">Yesterday</button>
+      <button style="height: 34px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 12px; font-weight: 700">Last 7 days</button>
+      <button aria-pressed="true" style="height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #08705F; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FDB943" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"></path></svg>This month</button>
+      <button style="height: 34px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 12px; font-weight: 700">Last month</button>
+      <button style="height: 34px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 12px; font-weight: 700">FY 26-27</button>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px">
+      <div style="flex-grow: 1; padding: 10px 12px; border-radius: 14px; background: #F2FBF9; border: 1px solid #B6EAE1; display: flex; flex-direction: column; gap: 1px">
+        <span style="font-size: 11px; font-weight: 700; color: #0A8371">From</span>
+        <span style="font-size: 14px; font-weight: 800">Tue, 1 Dec</span>
+      </div>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A9592" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+      <div style="flex-grow: 1; padding: 10px 12px; border-radius: 14px; background: #F2FBF9; border: 1px solid #B6EAE1; display: flex; flex-direction: column; gap: 1px">
+        <span style="font-size: 11px; font-weight: 700; color: #0A8371">To</span>
+        <span style="font-size: 14px; font-weight: 800">Fri, 4 Dec</span>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px">
+      <button aria-label="Previous month" style="width: 36px; height: 36px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E2E8E5; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16201D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"></path></svg></button>
+      <span style="font-size: 15px; font-weight: 800">December 2026</span>
+      <button aria-label="Next month" style="width: 36px; height: 36px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E2E8E5; display: flex; align-items: center; justify-content: center; padding: 0; opacity: 0.4"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16201D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg></button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; text-align: center; font-size: 14px; font-weight: 600">
+      <span style="font-size: 11px; font-weight: 700; color: #8A9592; padding-bottom: 4px">M</span><span style="font-size: 11px; font-weight: 700; color: #8A9592">T</span><span style="font-size: 11px; font-weight: 700; color: #8A9592">W</span><span style="font-size: 11px; font-weight: 700; color: #8A9592">T</span><span style="font-size: 11px; font-weight: 700; color: #8A9592">F</span><span style="font-size: 11px; font-weight: 700; color: #8A9592">S</span><span style="font-size: 11px; font-weight: 700; color: #8A9592">S</span>
+      <span style="height: 40px; line-height: 40px; color: #C8D0CC">30</span>
+      <span style="height: 40px; background: linear-gradient(90deg, transparent 50%, #DDF5F0 50%); display: flex; align-items: center; justify-content: center"><span style="width: 40px; height: 40px; border-radius: 20px; background: #0A8371; color: #FFFFFF; font-weight: 800; line-height: 40px">1</span></span>
+      <span style="height: 40px; line-height: 40px; background: #DDF5F0; color: #08705F; font-weight: 700">2</span>
+      <span style="height: 40px; line-height: 40px; background: #DDF5F0; color: #08705F; font-weight: 700">3</span>
+      <span style="height: 40px; background: linear-gradient(90deg, #DDF5F0 50%, transparent 50%); display: flex; align-items: center; justify-content: center"><span style="position: relative; width: 40px; height: 40px; border-radius: 20px; background: #0A8371; color: #FFFFFF; font-weight: 800; line-height: 40px; box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #FCA309">4</span></span>
+      <span style="height: 40px; line-height: 40px; color: #C8D0CC">5</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">6</span>
+      <span style="height: 40px; line-height: 40px; color: #C8D0CC">7</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">8</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">9</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">10</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">11</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">12</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">13</span>
+      <span style="height: 40px; line-height: 40px; color: #C8D0CC">14</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">15</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">16</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">17</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">18</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">19</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">20</span>
+      <span style="height: 40px; line-height: 40px; color: #C8D0CC">21</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">22</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">23</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">24</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">25</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">26</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">27</span>
+      <span style="height: 40px; line-height: 40px; color: #C8D0CC">28</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">29</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">30</span><span style="height: 40px; line-height: 40px; color: #C8D0CC">31</span><span></span><span></span><span></span>
+    </div>
+
+    <button style="height: 56px; border: 0; border-radius: 16px; background: linear-gradient(180deg, #0A8A77, #097A68); color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 10px 24px rgba(10,131,113,0.3)">Show 42 bills <span style="font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.9)">· 4 days</span></button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

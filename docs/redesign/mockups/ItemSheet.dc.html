@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Item sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0A8371;text-decoration:none}a:hover{color:#08705F}
+button,input{font-family:inherit;cursor:pointer}
+input:focus{outline:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F4F6F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #16201D; font-variant-numeric: tabular-nums">
+  <div style="padding: 52px 20px 0; display: flex; flex-direction: column; gap: 14px; opacity: 0.9">
+    <div style="height: 44px; width: 220px; border-radius: 12px; background: #E2E8E5"></div>
+    <div style="height: 52px; border-radius: 16px; background: #FFFFFF"></div>
+    <div style="height: 110px; border-radius: 20px; background: #FFFFFF"></div>
+    <div style="height: 110px; border-radius: 20px; background: #FFFFFF"></div>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(16,28,25,0.5)"></div>
+
+  <div role="dialog" aria-label="Edit item" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 20px 24px; border-radius: 28px 28px 0 0; background: #FFFFFF; box-shadow: 0 -12px 40px rgba(16,28,25,0.18); display: flex; flex-direction: column; gap: 16px">
+    <span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #E2E8E5"></span>
+    <div style="display: flex; align-items: flex-start; gap: 12px">
+      <span style="width: 48px; height: 48px; border-radius: 15px; background: linear-gradient(150deg, #0B9A85, #08705F); color: #FFFFFF; font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">3P</span>
+      <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 17px; font-weight: 800; line-height: 22px">3 PLY SURGICAL MASK 50-250/-</span>
+        <span style="font-size: 12px; font-weight: 600; color: #5E6B67">MRP ₹250.00 · GST 18% · WS —</span>
+      </div>
+      <button aria-label="Close" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: #F4F6F5; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3A4643" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      </button>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 20px; background: #F4F6F5">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12px; font-weight: 700; color: #5E6B67">Quantity</span>
+        <span style="font-size: 11px; font-weight: 700; color: #A8352F">Stock −49</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px">
+        <button aria-label="Decrease quantity" style="width: 48px; height: 48px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E2E8E5; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16201D" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+        <span style="width: 64px; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: -0.5px">2</span>
+        <button aria-label="Increase quantity" style="width: 48px; height: 48px; border: 0; border-radius: 16px; background: linear-gradient(180deg, #0A8A77, #097A68); display: flex; align-items: center; justify-content: center; padding: 0; box-shadow: 0 8px 18px rgba(10,131,113,0.28)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="rate" style="font-size: 12px; font-weight: 700; color: #3A4643">Rate</label>
+        <div style="height: 50px; border-radius: 14px; background: #F8FAF9; border: 1px solid #E2E8E5; display: flex; align-items: center; padding: 0 12px; gap: 4px">
+          <span style="font-size: 14px; font-weight: 600; color: #8A9592">₹</span>
+          <input id="rate" value="84.75" style="width: 100%; border: 0; background: transparent; font-size: 15px; font-weight: 700; color: #16201D">
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="disc" style="font-size: 12px; font-weight: 700; color: #0A8371">Discount</label>
+        <div style="height: 50px; border-radius: 14px; background: #FFFFFF; border: 2px solid #0B9A85; box-shadow: 0 0 0 4px rgba(11,174,152,0.12); display: flex; align-items: center; padding: 0 11px; gap: 4px">
+          <input id="disc" value="15" style="width: 100%; border: 0; background: transparent; font-size: 15px; font-weight: 700; color: #16201D">
+          <span style="font-size: 14px; font-weight: 700; color: #0A8371">%</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="free" style="font-size: 12px; font-weight: 700; color: #3A4643">Free qty</label>
+        <div style="height: 50px; border-radius: 14px; background: #F8FAF9; border: 1px solid #E2E8E5; display: flex; align-items: center; padding: 0 12px">
+          <input id="free" value="0" style="width: 100%; border: 0; background: transparent; font-size: 15px; font-weight: 700; color: #16201D">
+        </div>
+      </div>
+    </div>
+    <span style="margin-top: -8px; font-size: 12px; font-weight: 500; color: #5E6B67">Rate before tax. With 18% GST: ₹100.01 each.</span>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="remark" style="font-size: 12px; font-weight: 700; color: #3A4643">Offer remark <span style="font-weight: 500; color: #8A9592">(optional)</span></label>
+      <input id="remark" placeholder="e.g. Buy 10 get 1 free" style="height: 48px; border-radius: 14px; background: #F8FAF9; border: 1px solid #E2E8E5; padding: 0 14px; font-size: 14px; font-weight: 500; color: #16201D">
+    </div>
+
+    <div style="padding: 14px 16px; border-radius: 18px; background: #F2FBF9; border: 1px solid #DDF5F0; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: #3A4643"><span>2 × ₹100.01</span><span>₹200.01</span></div>
+      <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: #3A4643"><span>Discount 15%</span><span style="color: #0A8371">−₹30.00</span></div>
+      <div style="height: 1px; background: #DDF5F0"></div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; font-weight: 700">Line total</span><span style="font-size: 20px; font-weight: 800; letter-spacing: -0.3px">₹170.01</span></div>
+    </div>
+
+    <div style="display: flex; gap: 10px">
+      <button aria-label="Remove item" style="width: 56px; height: 56px; border-radius: 16px; background: #FBEAE8; border: 0; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A8352F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
+      </button>
+      <button style="flex-grow: 1; height: 56px; border: 0; border-radius: 16px; background: linear-gradient(180deg, #0A8A77, #097A68); color: #FFFFFF; font-size: 16px; font-weight: 700; box-shadow: 0 10px 24px rgba(10,131,113,0.3)">Update item</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

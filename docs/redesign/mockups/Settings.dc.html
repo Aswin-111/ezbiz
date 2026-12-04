@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings and printer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0A8371;text-decoration:none}a:hover{color:#08705F}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F4F6F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #16201D">
+  <div style="padding: 52px 20px 0; display: flex; align-items: center; gap: 12px">
+    <a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E2E8E5; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16201D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.4px">Settings</h1>
+  </div>
+
+  <div style="margin: 16px 20px 0; padding: 14px; border-radius: 20px; background: #FFFFFF; border: 1px solid #EAEFED; display: flex; align-items: center; gap: 12px">
+    <span style="width: 48px; height: 48px; border-radius: 24px; background: linear-gradient(135deg, #FDB943, #E08D00); color: #16201D; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center">AK</span>
+    <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 15px; font-weight: 800">Arun Kumar</span>
+      <span style="font-size: 12px; font-weight: 500; color: #5E6B67">Malabar Traders · TESTBILL</span>
+    </div>
+    <button style="height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: #FBEAE8; color: #A8352F; font-size: 12px; font-weight: 700">Sign out</button>
+  </div>
+
+  <div style="padding: 20px 20px 8px; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #5E6B67">PRINTER</div>
+  <div style="margin: 0 20px; padding: 16px; border-radius: 22px; background: linear-gradient(160deg, #0A8371, #08705F); color: #FFFFFF; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <div style="position: relative; width: 56px; height: 56px; border-radius: 16px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16); display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FDB943" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>
+        <span style="position: absolute; top: -10px; left: 30px; padding: 2px 6px; border-radius: 5px; background: #FCA309; color: #16201D; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 600">IMG-08</span>
+      </div>
+      <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px">
+        <span style="font-size: 16px; font-weight: 800">EX58C</span>
+        <span style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.9)"><span style="width: 8px; height: 8px; border-radius: 4px; background: #3CC4B0; box-shadow: 0 0 0 3px rgba(60,196,176,0.3)"></span>Connected · Bluetooth</span>
+      </div>
+      <button style="height: 36px; padding: 0 12px; border-radius: 12px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); color: #FFFFFF; font-size: 12px; font-weight: 700">Change</button>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div style="padding: 4px; border-radius: 12px; background: rgba(0,0,0,0.18); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+        <button aria-pressed="true" style="height: 32px; border: 0; border-radius: 9px; background: #FFFFFF; color: #08705F; font-size: 12px; font-weight: 800">58 mm</button>
+        <button style="height: 32px; border: 0; border-radius: 9px; background: transparent; color: rgba(255,255,255,0.8); font-size: 12px; font-weight: 700">80 mm</button>
+      </div>
+      <div style="padding: 4px; border-radius: 12px; background: rgba(0,0,0,0.18); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+        <button aria-pressed="true" style="height: 32px; border: 0; border-radius: 9px; background: #FFFFFF; color: #08705F; font-size: 12px; font-weight: 800">Text</button>
+        <button style="height: 32px; border: 0; border-radius: 9px; background: transparent; color: rgba(255,255,255,0.8); font-size: 12px; font-weight: 700">Image</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin: 12px 20px 0; padding: 12px 14px; border-radius: 18px; background: #FFFFFF; border: 1px solid #EAEFED; display: flex; align-items: center; gap: 12px">
+    <span style="width: 44px; height: 44px; border-radius: 12px; background: #F8FAF9; border: 1px dashed #B5BFBB; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 72 72"><path d="M50 40H22.5c1.4 7.6 7 12 14.5 12 4.6 0 8.6-1.7 11.4-4.6l4.2 4.6C48.6 56.4 43.2 59 36.8 59 24.6 59 15 50.3 15 36.5S24.4 14 36.4 14C48 14 57 22.4 57 35.4c0 1.6-.1 3.2-.4 4.6zM22.6 33.2h26.8C48.6 25.8 43.4 21 36.4 21s-12.6 4.8-13.8 12.2z" fill="#16201D"></path></svg>
+    </span>
+    <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 14px; font-weight: 700">Logo on bills</span>
+      <span style="font-size: 12px; font-weight: 500; color: #5E6B67">Printed at the top of every bill</span>
+    </div>
+    <button style="height: 34px; padding: 0 12px; border-radius: 11px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #0A8371; font-size: 12px; font-weight: 700">Change</button>
+  </div>
+
+  <div style="padding: 18px 20px 8px; display: flex; justify-content: space-between; align-items: baseline">
+    <span style="font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #5E6B67">TEST PRINTS</span>
+    <span style="font-size: 11px; font-weight: 600; color: #8A9592">Tap to print one</span>
+  </div>
+  <div style="margin: 0 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+    <button style="height: 64px; border-radius: 16px; background: #FFFFFF; border: 1px solid #EAEFED; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #16201D; font-size: 11px; font-weight: 700">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0A8371" stroke-width="1.8" stroke-linecap="round"><path d="M3 8h18v8H3z"></path><path d="M7 8v3M11 8v4M15 8v3M19 8v4"></path></svg>Width ruler</button>
+    <button style="height: 64px; border-radius: 16px; background: #FFFFFF; border: 1px solid #EAEFED; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #16201D; font-size: 11px; font-weight: 700">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0A8371" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 10 5l5 14M7 14h6M16 10h4M16 14h4M16 18h4"></path></svg>Text styles</button>
+    <button style="height: 64px; border-radius: 16px; background: #FFFFFF; border: 1px solid #EAEFED; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #16201D; font-size: 11px; font-weight: 700">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0A8371" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="2"></circle><path d="m21 16-5-5-8 9"></path></svg>Logo</button>
+    <button style="height: 64px; border-radius: 16px; background: #FFFFFF; border: 1px solid #EAEFED; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #16201D; font-size: 11px; font-weight: 700">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0A8371" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="7" r="3"></circle><circle cx="6" cy="17" r="3"></circle><path d="M8.5 8.5 20 18M8.5 15.5 20 6"></path></svg>Cut</button>
+    <button style="height: 64px; border-radius: 16px; background: #FFFFFF; border: 1px solid #EAEFED; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #16201D; font-size: 11px; font-weight: 700">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A5A00" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21z"></path><path d="M9 8h6M9 12h6"></path></svg>Sample bill</button>
+    <button style="height: 64px; border-radius: 16px; background: #FFFFFF; border: 1px solid #EAEFED; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #16201D; font-size: 11px; font-weight: 700">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A5A00" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21z"></path><path d="M9 8h6M9 12h3"></path><path d="m13 14 2 2 3-4"></path></svg>Tax invoice</button>
+  </div>
+
+  <button style="margin: 12px 20px 0; width: 350px; height: 56px; padding: 0 14px; border-radius: 18px; background: #FFFFFF; border: 1px solid #EAEFED; display: flex; align-items: center; gap: 12px; color: #16201D">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3A4643" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"></path><circle cx="15" cy="6" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg>
+    <span style="flex-grow: 1; text-align: left; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 700">Advanced</span><span style="font-size: 11px; font-weight: 500; color: #5E6B67">Characters per line, dots, chunk size, logo command</span></span>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A9592" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg>
+  </button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -301,7 +301,13 @@ Future<void> openCustomer(WidgetTester t, Map<String, dynamic> cust, {required b
   await shotOnce(t, 'customer_card_open');
   await tap(t, start, ms: 1200);
   await waitFor(t, find.byType(UserDetailsPage), what: 'cart page');
-  if (find.byType(CartItemCard).evaluate().isEmpty) await shotOnce(t, 'empty_cart');
+  if (find.byType(CartItemCard).evaluate().isEmpty && _shotOnce.add('empty_cart')) {
+    final cartChip = find.byKey(const Key('chip-cart'));
+    if (cartChip.evaluate().isNotEmpty) {
+      await tap(t, cartChip);
+      await shot(t, 'empty_cart');
+    }
+  }
   await settle(t, 800);
 }
 

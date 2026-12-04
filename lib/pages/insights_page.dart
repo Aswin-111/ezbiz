@@ -115,7 +115,8 @@ class _InsightsPageState extends State<InsightsPage> {
 
   /// h1 and the compact pill on one line; the pill drops below the title when
   /// the line can't give it [_pillMin] (small screens, large text).
-  static const _pillMin = 190.0, _pillMax = 240.0;
+  // The pill sits beside the title only when its full range text fits; else under it.
+  static const _pillMin = 290.0, _pillMax = 320.0;
 
   Widget _header() => LayoutBuilder(builder: (context, c) {
         final title = Text('Insights', style: AppType.h1, maxLines: 1);

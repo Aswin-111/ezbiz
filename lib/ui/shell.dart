@@ -165,6 +165,16 @@ class Illustration extends StatelessWidget {
         );
     Widget asset(String path, Widget Function() orElse) =>
         Image.asset(path, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: (_, __, ___) => orElse());
+    // A clip shows its poster (or the still) until its first frame is decoded.
+    Widget clip(String path, Widget Function() orElse) => Image.asset(
+          path,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => orElse(),
+          frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : asset(AppArt.posterOf(path), orElse),
+        );
     Widget still() => image == null ? iconFallback() : asset(image!, iconFallback);
     Widget child;
     if (anim == null) {
@@ -172,7 +182,7 @@ class Illustration extends StatelessWidget {
     } else if (reduce) {
       child = asset(AppArt.posterOf(anim!), still); // posters only under reduce motion
     } else {
-      child = asset(anim!, still);
+      child = clip(anim!, still);
     }
     return ExcludeSemantics(child: SizedBox(width: size, height: size, child: Center(child: child)));
   }

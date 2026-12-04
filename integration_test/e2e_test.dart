@@ -485,7 +485,12 @@ Future<void> flowCart(WidgetTester t) async {
   final before = await apiGet('/order-reports', {'page': '1', 'limit': '5'});
   final maxBefore = (before['data'] as List).map((o) => (o as Map)['ord_no'] as num).fold<num>(0, (a, b) => b > a ? b : a);
   // The order-placed overlay shows for ~1.2 s, then the PDF opens as before.
-  await tap(t, find.text('Place order'), ms: 150);
+  // A plain tap, then poll: the helper's settle would pump straight through
+  // the 1.2 s overlay.
+  final place = find.text('Place order');
+  await t.ensureVisible(place.first);
+  await t.pump();
+  await t.tap(place.first, warnIfMissed: false);
   final placed = find.byKey(const Key('order-placed'));
   var overlay = false;
   try {

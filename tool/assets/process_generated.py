@@ -44,6 +44,9 @@ ASSETS = {  # ID -> (output name, sizes)
     "IMG-10": ("bill_saved", EMPTY),
     "IMG-11": ("no_customers", EMPTY),
 }
+# Retired slots: still processable when named explicitly, never by --all (the owner removed
+# the order-placed screen, so its image must not come back into the bundle by accident).
+RETIRED = {"IMG-09"}
 BUDGET_BYTES = 1_200_000
 QUALITY = 82  # lossy WebP quality for cut-outs
 TEXTURE_QUALITY = 70
@@ -210,7 +213,7 @@ def main():
     ap.add_argument("--debug", metavar="DIR", help="also write full-size keyed PNGs to DIR")
     args = ap.parse_args()
     if args.all:
-        ids = list(ASSETS)
+        ids = [i for i in ASSETS if i not in RETIRED]
     else:
         ids = []
         for raw in args.ids:

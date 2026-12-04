@@ -301,6 +301,7 @@ Future<void> openCustomer(WidgetTester t, Map<String, dynamic> cust, {required b
   await shotOnce(t, 'customer_card_open');
   await tap(t, start, ms: 1200);
   await waitFor(t, find.byType(UserDetailsPage), what: 'cart page');
+  if (find.byType(CartItemCard).evaluate().isEmpty) await shotOnce(t, 'empty_cart');
   await settle(t, 800);
 }
 
@@ -314,6 +315,12 @@ Future<void> showCatalogue(WidgetTester t) async {
 Future<void> searchItem(WidgetTester t, Map<String, dynamic> item) async {
   await showCatalogue(t);
   final field = find.descendant(of: find.byType(ItemSearchBar), matching: find.byType(TextField));
+  if (_shotOnce.add('no_results')) {
+    // Once per phase: the "no results" state (screenshot only).
+    await t.enterText(field, 'zzzz no such item 0000');
+    await settle(t, 1500);
+    if (find.text('No items found').evaluate().isNotEmpty) await shot(t, 'no_results');
+  }
   await t.enterText(field, '${item['item_name']}');
   await settle(t, 1500);
   await waitFor(t, shopCard('${item['item_code']}'), what: 'item ${item['item_code']}');
@@ -722,7 +729,12 @@ Future<void> savePdf(Map<String, dynamic> b, String name) async {
 Future<void> printOpenBill(WidgetTester t, String gst, String billNo, String f) async {
   await tap(t, find.byKey(const Key('bill-print')));
   await waitFor(t, find.byKey(const Key('copies-print')), what: 'copies dialog');
-  await tap(t, find.byKey(const Key('copies-print')), ms: 300);
+  await t.tap(find.byKey(const Key('copies-print')), warnIfMissed: false);
+  for (var i = 0; i < 10 && find.byKey(const Key('printing-overlay')).evaluate().isEmpty; i++) {
+    await t.pump(const Duration(milliseconds: 50));
+  }
+  if (find.byKey(const Key('printing-overlay')).evaluate().isNotEmpty) await shotOnce(t, 'printing');
+  await settle(t, 300);
   await waitFor(t, find.byWidgetPredicate((w) => w is Text && ((w.data ?? '').startsWith('Printed') || (w.data ?? '').contains('saved; you can print'))), seconds: 90, what: 'print result');
   final ok = find.textContaining('Printed').evaluate().isNotEmpty;
   check(f, 'bill $billNo printed', ok);

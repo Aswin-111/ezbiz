@@ -44,6 +44,10 @@ class CustomerList extends StatefulWidget {
 
 class _CustomerListState extends State<CustomerList> {
   String? _expanded;
+  // §10: the first 8 rows fade + slide in on the first load only (not on
+  // scroll, not on later pages).
+  final DateTime _shownAt = DateTime.now();
+  bool get _stagger => DateTime.now().difference(_shownAt) < const Duration(milliseconds: 700);
 
   Future<void> _start(dynamic user, {required bool bill}) async {
     final prefs = await SharedPreferences.getInstance();
@@ -78,7 +82,7 @@ class _CustomerListState extends State<CustomerList> {
         final matchesArea = (widget.selectedArea == 'All' || asText(user['cust_address']).contains(widget.selectedArea ?? ''));
         if (!(matchesArea && matchesName)) return const SizedBox.shrink();
         final id = asText(user['cust_code'], fallback: '$index');
-        return Padding(
+        final row = Padding(
           padding: const EdgeInsets.only(bottom: AppSpace.cardGap),
           child: CustomerCard(
             user: user,
@@ -97,6 +101,8 @@ class _CustomerListState extends State<CustomerList> {
             onNewBill: () => _start(user, bill: true),
           ),
         );
+        if (!_stagger || index >= AppMotion.listStaggerCount || context.reduceMotion) return row;
+        return _StaggerIn(delay: AppMotion.listStagger * index, child: row);
       },
     );
   }
@@ -188,6 +194,37 @@ class CustomerCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fade + 12 dp slide up, after [delay] (§3.5 listStagger).
+class _StaggerIn extends StatefulWidget {
+  const _StaggerIn({required this.delay, required this.child});
+  final Duration delay;
+  final Widget child;
+
+  @override
+  State<_StaggerIn> createState() => _StaggerInState();
+}
+
+class _StaggerInState extends State<_StaggerIn> with SingleTickerProviderStateMixin {
+  // The delay is part of the animation (no timers left behind).
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.delay + AppMotion.standard)..forward();
+  late final double _start = widget.delay.inMicroseconds / _c.duration!.inMicroseconds;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = CurvedAnimation(parent: _c, curve: Interval(_start, 1, curve: AppMotion.standardCurve));
+    return FadeTransition(
+      opacity: a,
+      child: AnimatedBuilder(animation: a, builder: (_, c) => Transform.translate(offset: Offset(0, 12 * (1 - a.value)), child: c), child: widget.child),
     );
   }
 }

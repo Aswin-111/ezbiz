@@ -1,5 +1,6 @@
 // ThemeData for the redesign: every Material component theme is set from the
 // tokens so no screen falls back to the default Material 3 lavender.
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -54,6 +55,22 @@ extension EzThemeContext on BuildContext {
 
   /// §3.5: when the system asks for less motion, only fades are used.
   bool get reduceMotion => MediaQuery.maybeDisableAnimationsOf(this) ?? false;
+}
+
+/// §10 page motion: shared-axis horizontal (animations package); a plain
+/// fade when the system asks for reduced motion.
+class EzPageTransitionsBuilder extends PageTransitionsBuilder {
+  const EzPageTransitionsBuilder();
+
+  static const _axis = SharedAxisPageTransitionsBuilder(transitionType: SharedAxisTransitionType.horizontal, fillColor: AppColors.ground);
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return FadeTransition(opacity: animation, child: child);
+    }
+    return _axis.buildTransitions(route, context, animation, secondaryAnimation, child);
+  }
 }
 
 ThemeData buildAppTheme() {
@@ -123,8 +140,8 @@ ThemeData buildAppTheme() {
     splashFactory: InkRipple.splashFactory,
     extensions: const [EzTheme()],
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.android: EzPageTransitionsBuilder(),
+      TargetPlatform.iOS: EzPageTransitionsBuilder(),
     }),
     appBarTheme: AppBarTheme(
       backgroundColor: AppColors.ground,

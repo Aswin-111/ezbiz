@@ -10,6 +10,18 @@ The redesign ("Logo teal & amber", `design_spec.md` v2) is built so the old look
 | Branch with the old UI | `ui/legacy` | `5dab3c6` (never gets redesign commits) |
 | Redesign work | `feat/redesign` | branched from `main` at `5dab3c6` |
 
+## Current branch heads (2026-12-05)
+
+| Repo | Ref | Commit |
+|---|---|---|
+| ezbiz | `main` | `5dab3c6` |
+| ezbiz | `ui/legacy` | `5dab3c6` |
+| ezbiz | tag `ui-legacy-v1.2.0` | `5dab3c6` |
+| ezbiz | `feat/redesign` | `2f525d2` |
+| backend | `main` | `696eb61` |
+
+`feat/redesign` is NOT merged into `main` yet. It is waiting for owner approval.
+
 ## Rules while the redesign is in progress
 
 - Redesign commits on `feat/redesign` change **UI only**: no money logic, API calls, request/response handling, module gating, printing bytes, receipt layout, `device_id_v1`, app id or signing.

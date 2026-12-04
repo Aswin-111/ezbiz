@@ -12,7 +12,10 @@ import 'package:ezbiz/pages/bill_settings_page.dart';
 import 'package:ezbiz/printing/bill_printer.dart';
 import 'package:ezbiz/printing/printer_settings.dart';
 import 'package:ezbiz/printing/printer_transport.dart';
+import 'package:ezbiz/pages/bill_history_page.dart' show billStatusLabel;
+import 'package:ezbiz/ui/ui.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -45,6 +48,7 @@ class _BillViewPageState extends State<BillViewPage> {
   bool _sharing = false;
   bool _printing = false;
   Uint8List? _logo;
+  PrinterSettings? _printerSettings;
   late final DeviceBillSettings _settings = widget.settings ?? DeviceBillSettings();
   late final PrinterService _printer = widget.printer ?? PrinterService();
   late final PrinterPlatform _platform = widget.platform ?? const DevicePrinterPlatform();
@@ -62,8 +66,13 @@ class _BillViewPageState extends State<BillViewPage> {
       logo = await _settings.logo();
       mm = await _settings.paperMm();
     } catch (_) {}
+    PrinterSettings? ps;
+    try {
+      ps = await PrinterSettings.load();
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
+      _printerSettings = ps;
       _logo = logo;
       _doc = buildBillDocument(widget.bill, widget.items, logo: logo, paperMm: mm);
     });
@@ -158,57 +167,160 @@ class _BillViewPageState extends State<BillViewPage> {
     }
   }
 
+  String get _printerLine {
+    final s = _printerSettings;
+    if (s == null) return '';
+    if (!s.isConfigured) return 'Set up a printer first';
+    return '${s.label} · ${s.paperMm} mm';
+  }
+
+  String get _payMode => switch (asText(widget.bill['pay_mode']).toUpperCase()) {
+        'CASH' => 'Cash',
+        'UPI' => 'UPI',
+        'CREDIT' => 'Credit',
+        final m => m,
+      };
+
   @override
   Widget build(BuildContext context) {
     final doc = _doc;
+    final billNo = asText(widget.bill['bill_no'], fallback: '—');
+    final amount = asDouble(widget.bill['trx_total']);
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F7),
-      appBar: AppBar(
-        title: Text(widget.justSaved ? 'Bill saved' : 'Bill ${asText(widget.bill['bill_no'])}'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
-      ),
-      body: doc == null
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(12),
-              child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: BillPreview(doc: doc))),
-            ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    key: const Key('bill-share'),
-                    onPressed: doc == null || _sharing ? null : _share,
-                    icon: const Icon(Icons.share),
-                    label: const Text('Share PDF'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: const Key('bill-print'),
-                    onPressed: doc == null || _printing ? null : () => _print(),
-                    icon: const Icon(Icons.print),
-                    label: const Text('Print'),
-                  ),
-                ),
-              ]),
-              const SizedBox(height: 6),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+      backgroundColor: AppColors.ground,
+      body: CustomScrollView(slivers: [
+        SliverToBoxAdapter(
+          child: Container(
+            decoration: widget.justSaved ? const BoxDecoration(gradient: AppGradients.lightHero) : null,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 8, AppSpace.gutter, 0),
+                child: widget.justSaved
+                    ? Column(children: [
+                        const SizedBox(height: 12),
+                        // IMG-10 still (the ANIM-02 clip was rejected); the code
+                        // check is the fallback when the image is missing.
+                        SizedBox(
+                          height: 120,
+                          child: Image.asset('assets/images/bill_saved.webp', height: 120, errorBuilder: (_, __, ___) => const _SavedCheck()),
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Bill saved', key: const Key('bill-saved-title'), style: AppType.h1),
+                        const SizedBox(height: 4),
+                        Text(
+                          [billNo, formatRupees(amount), if (_payMode.isNotEmpty) _payMode].join(' · '),
+                          style: AppType.num(AppType.body.copyWith(color: AppColors.ink500, fontWeight: FontWeight.w600)),
+                        ),
+                        const SizedBox(height: 16),
+                      ])
+                    : Row(children: [
+                        SquareIconButton(icon: PhosphorIconsRegular.caretLeft, tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop()),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text('Bill $billNo', style: AppType.h2.copyWith(fontSize: 18), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                        StatusBadge.forStatus(billStatusLabel(widget.bill['status'])),
+                      ]),
               ),
-            ],
+            ),
           ),
         ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 12, AppSpace.gutter, 24),
+          sliver: SliverToBoxAdapter(
+            child: doc == null
+                ? const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+                : _ReceiptCard(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: BillPreview(doc: doc)))),
+          ),
+        ),
+      ]),
+      bottomNavigationBar: Container(
+        padding: EdgeInsets.fromLTRB(AppSpace.gutter, 14, AppSpace.gutter, 12 + MediaQuery.paddingOf(context).bottom),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          boxShadow: [BoxShadow(color: Color(0x1416201D), offset: Offset(0, -10), blurRadius: 30)],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          AppButton(
+            key: const Key('bill-print'),
+            label: _printerLine.isEmpty ? 'Print bill' : 'Print bill  ·  $_printerLine',
+            icon: PhosphorIconsRegular.printer,
+            loading: _printing,
+            onPressed: doc == null || _printing ? null : () => _print(),
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: AppButton(
+                key: const Key('bill-share'),
+                label: 'Share PDF',
+                icon: PhosphorIconsRegular.shareNetwork,
+                variant: AppButtonVariant.secondary,
+                size: AppButtonSize.md,
+                loading: _sharing,
+                onPressed: doc == null || _sharing ? null : _share,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AppButton(key: const Key('bill-done'), label: 'Done', variant: AppButtonVariant.ghost, size: AppButtonSize.md, onPressed: () => Navigator.of(context).pop()),
+            ),
+          ]),
+        ]),
       ),
     );
   }
+}
+
+/// Receipt card: white, soft border, zigzag bottom edge.
+class _ReceiptCard extends StatelessWidget {
+  const _ReceiptCard({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipPath(
+      clipper: _Zigzag(),
+      child: Container(
+        key: const Key('bill-receipt'),
+        padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+        color: AppColors.surface,
+        child: child,
+      ),
+    );
+  }
+}
+
+class _Zigzag extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    const tooth = 10.0;
+    final p = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height - tooth);
+    var x = size.width;
+    var down = true;
+    while (x > 0) {
+      x -= tooth;
+      p.lineTo(x.clamp(0, size.width), down ? size.height : size.height - tooth);
+      down = !down;
+    }
+    return p..close();
+  }
+
+  @override
+  bool shouldReclip(_Zigzag oldClipper) => false;
+}
+
+class _SavedCheck extends StatelessWidget {
+  const _SavedCheck();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 96,
+        height: 96,
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.teal500),
+        child: const Icon(PhosphorIconsBold.check, size: 48, color: AppColors.surface),
+      );
 }

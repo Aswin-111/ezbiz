@@ -5,6 +5,7 @@ export 'app_button.dart';
 export 'basics.dart';
 export 'commerce.dart';
 export 'dashboard.dart';
+export 'date_range.dart';
 export 'format.dart';
 export 'inputs.dart';
 export 'shell.dart';

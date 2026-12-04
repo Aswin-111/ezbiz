@@ -205,6 +205,14 @@ Future<void> openHistory(WidgetTester t, {required bool bills}) async {
   if (seg.evaluate().isNotEmpty) await tap(t, seg);
   await settle(t, 1200);
   await shotOnce(t, bills ? 'history_bills' : 'history_orders');
+  if (_shotOnce.add('date_sheet')) {
+    await tap(t, find.byKey(const Key('history-date')));
+    if (find.byKey(const Key('date-sheet')).evaluate().isNotEmpty) {
+      await shot(t, 'date_sheet');
+      navigatorKey.currentState!.pop(); // close without choosing
+      await settle(t, 600);
+    }
+  }
 }
 
 /// Home's settings gear → Printer and bill logo.
@@ -315,6 +323,7 @@ Future<void> addItem(WidgetTester t, Map<String, dynamic> item, {required String
   await searchItem(t, item);
   await tap(t, find.descendant(of: shopCard('${item['item_code']}'), matching: find.byKey(const Key('add-item'))));
   await waitFor(t, dialogField('Quantity'), what: 'item dialog');
+  await shotOnce(t, 'item_sheet');
   if (disc != null) await typeField(t, 'Discount', disc);
   await typeField(t, 'Quantity', qty);
   await tapAdd(t);
@@ -475,7 +484,10 @@ Future<void> flowCart(WidgetTester t) async {
   final screenTotal = checkoutTotal(t)!;
   final before = await apiGet('/order-reports', {'page': '1', 'limit': '5'});
   final maxBefore = (before['data'] as List).map((o) => (o as Map)['ord_no'] as num).fold<num>(0, (a, b) => b > a ? b : a);
-  await tap(t, find.text('Place order'), ms: 1500);
+  // The order-placed overlay shows for ~1.2 s, then the PDF opens as before.
+  await tap(t, find.text('Place order'), ms: 150);
+  if (find.byKey(const Key('order-placed')).evaluate().isNotEmpty) await shotOnce(t, 'order_placed');
+  await settle(t, 1500);
   await waitFor(t, find.byType(PdfPreviewScreen), seconds: 60, what: 'order PDF screen');
   await settle(t, 2000);
   await shot(t, 'order_pdf');
@@ -640,7 +652,7 @@ Future<Map<String, dynamic>> makeBill(WidgetTester t, String gst, {required Stri
   await shot(t, 'bill_${gst}_${mode}_warning');
   // The warning sits next to the swipe on the payment sheet (no dialog).
   await waitFor(t, find.byKey(const Key('pay-confirm')), what: 'payment sheet');
-  check(f, '"can't edit" warning next to the swipe', find.descendant(of: find.byType(PaymentSheet), matching: find.text(kBillConfirmText)).evaluate().isNotEmpty);
+  check(f, 'the cannot-edit warning is shown next to the swipe', find.descendant(of: find.byType(PaymentSheet), matching: find.text(kBillConfirmText)).evaluate().isNotEmpty);
   if (mode != 'Cash') await tap(t, find.text(mode));
   if (received != null) {
     await t.enterText(find.byKey(const Key('amount-received')), received);

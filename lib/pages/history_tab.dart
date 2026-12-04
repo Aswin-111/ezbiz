@@ -342,7 +342,8 @@ class HistoryEmpty extends StatelessWidget {
             child: EmptyState(
               title: title,
               body: body,
-              image: error ? null : 'assets/images/no_results.webp',
+              image: error ? AppArt.offline : AppArt.noResults,
+              anim: error ? AppArt.offlineAnim : null,
               icon: error ? PhosphorIconsRegular.cloudSlash : PhosphorIconsRegular.receipt,
               imageSize: 120,
             ),

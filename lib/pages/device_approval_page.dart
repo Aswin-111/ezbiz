@@ -71,10 +71,16 @@ class DeviceApprovalPage extends StatelessWidget {
               const SizedBox(height: 8),
               SizedBox(
                 height: 200,
+                // ANIM-09 (loop) when present, else IMG-03, else the drawn art.
                 child: Image.asset(
-                  'assets/images/device_approval.webp',
+                  context.reduceMotion ? AppArt.posterOf(AppArt.waitingAnim) : AppArt.waitingAnim,
                   height: 200,
-                  errorBuilder: (_, __, ___) => const _ApprovalArt(),
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) => Image.asset(
+                    AppArt.deviceApproval,
+                    height: 200,
+                    errorBuilder: (_, __, ___) => const _ApprovalArt(),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),

@@ -500,7 +500,8 @@ class _UserDataPageState extends State<UserDataPage>
                         : _loadError != null && _users.isEmpty
                         ? Center(
                           child: EmptyState(
-                            image: 'assets/images/offline.webp',
+                            image: AppArt.offline,
+                            anim: AppArt.offlineAnim,
                             icon: PhosphorIconsRegular.cloudSlash,
                             title: "Couldn't load customers",
                             body: _loadError!,
@@ -537,6 +538,22 @@ class _UserDataPageState extends State<UserDataPage>
                                 ),
                               ),
                             ),
+                            // No customers (none yet, or none match): IMG-11.
+                            if (_users.isEmpty && !_isPageLoading)
+                              Center(
+                                child: SingleChildScrollView(
+                                  child: EmptyState(
+                                    key: const Key('no-customers'),
+                                    image: AppArt.noCustomers,
+                                    icon: PhosphorIconsRegular.storefront,
+                                    title: _searchName.trim().isEmpty && (_selectedArea ?? 'All') == 'All' ? 'No customers yet' : 'No customers match',
+                                    body: _searchName.trim().isEmpty && (_selectedArea ?? 'All') == 'All'
+                                        ? 'Customers from your company will show here.'
+                                        : 'Try another name, area or phone.',
+                                    imageSize: 120,
+                                  ),
+                                ),
+                              ),
                             if (_isPageLoading)
                               Align(
                                 alignment: Alignment.bottomCenter,

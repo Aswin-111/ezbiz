@@ -149,6 +149,6 @@ flutter_native_splash:
   image: assets/brand/logo.png
   android_12:
     color: "#FFFFFF"
-    image: assets/brand/logo.png
+    image: tool/splash/logo_android12.png  # padded: Android 12+ masks the splash icon to a circle
   ios: false
   web: false

@@ -8,6 +8,8 @@ import 'package:ezbiz/pages/bill_settings_page.dart';
 import 'package:ezbiz/pages/create_cus.dart';
 import 'package:ezbiz/pages/stock.dart';
 import 'package:ezbiz/ui/ui.dart';
+import 'package:ezbiz/ui/design_gallery.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -107,6 +109,17 @@ class _SettingsPageState extends State<SettingsPage> {
               hint: 'Add a customer to your list',
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateCustomerPage())),
             ),
+            // Debug builds only: every component in every state.
+            if (kDebugMode) ...[
+              _section('DEVELOPER'),
+              _row(
+                key: const Key('settings-design-gallery'),
+                icon: PhosphorIconsRegular.palette,
+                title: 'Design gallery',
+                hint: 'Debug builds only',
+                onTap: () => Navigator.pushNamed(context, DesignGalleryPage.routeName),
+              ),
+            ],
           ],
         ),
       ),

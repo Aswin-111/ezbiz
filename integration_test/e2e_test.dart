@@ -496,6 +496,7 @@ Future<void> flowCart(WidgetTester t) async {
   try {
     await waitFor(t, placed, seconds: 30, what: 'order placed overlay');
     overlay = true;
+    await t.pump(const Duration(milliseconds: 400)); // past the fade-in
     await shotOnce(t, 'order_placed');
   } on TestFailure {
     overlay = false;
@@ -534,6 +535,7 @@ Future<void> flowEdit(WidgetTester t) async {
     await tap(t, tile, ms: 1500);
     await waitFor(t, find.byKey(const Key('order-edit')), what: 'order detail');
     await settle(t, 800);
+    await shotOnce(t, 'order_detail');
     await tap(t, find.byKey(const Key('order-edit')), ms: 1200);
     await waitFor(t, cartCard(code), what: 'edit page line');
   }

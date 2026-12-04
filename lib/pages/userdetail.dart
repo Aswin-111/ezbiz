@@ -758,7 +758,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           body: Stack(
             children: [
               _buildBody(),
-              if (_isGeneratingBill) _buildGeneratingBillLoader(),
+              if (_isGeneratingBill) _buildGeneratingBillLoader(bill: widget.billMode),
             ],
           ),
         ),
@@ -1194,37 +1194,19 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   }
 }
 
-Widget _buildGeneratingBillLoader() {
+/// Shown while an order or bill is being sent (UI text only).
+Widget _buildGeneratingBillLoader({bool bill = false}) {
   return Container(
-    color: Colors.white.withOpacity(0.95),
+    color: AppColors.ground.withValues(alpha: 0.95),
     child: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
           const SizedBox(height: 20),
-
-          const CircularProgressIndicator(
-            color: Color(0xFF0A8371),
-            strokeWidth: 3,
-          ),
-
-          const SizedBox(height: 24),
-
-          const Text(
-            "Generating Bill...",
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF0A8371),
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          Text(
-            "Please wait while we prepare your invoice",
-            style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-          ),
+          Text(bill ? 'Saving bill…' : 'Placing order…', key: const Key('sending-overlay'), style: AppType.h3),
+          const SizedBox(height: 6),
+          Text(bill ? 'One moment while the bill is saved' : 'One moment while the order is sent', style: AppType.meta),
         ],
       ),
     ),

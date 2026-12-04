@@ -1,5 +1,6 @@
 // lib/pages/user_details_page.dart
 import 'package:ezbiz/DetailWidgets/item_sheet.dart';
+import 'package:ezbiz/DetailWidgets/cart_summary_card.dart';
 import 'package:ezbiz/ui/ui.dart';
 import 'package:ezbiz/DetailWidgets/cart_header.dart';
 import 'dart:async';
@@ -894,9 +895,10 @@ class _EditOrderPageState extends State<EditOrderPage>
         ),
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _addedItems.length,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+            itemCount: _addedItems.length + 1,
             itemBuilder: (context, index) {
+              if (index == _addedItems.length) return CartSummaryCard(lines: _addedItems);
               final item = _addedItems[index];
               return CartItemCard(
                 item: item,

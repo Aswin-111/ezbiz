@@ -484,24 +484,24 @@ Future<void> flowCart(WidgetTester t) async {
   final screenTotal = checkoutTotal(t)!;
   final before = await apiGet('/order-reports', {'page': '1', 'limit': '5'});
   final maxBefore = (before['data'] as List).map((o) => (o as Map)['ord_no'] as num).fold<num>(0, (a, b) => b > a ? b : a);
-  // The order-placed overlay shows for ~1.2 s, then the PDF opens as before.
-  // A plain tap, then poll: the helper's settle would pump straight through
-  // the 1.2 s overlay.
+  // After saving the app goes straight to the PDF (as before the redesign)
+  // and a short floating snackbar names the new order. A plain tap, then
+  // poll: the helper's settle would pump through the 0.9 s snackbar.
   final place = find.text('Place order');
   await t.ensureVisible(place.first);
   await t.pump();
   await t.tap(place.first, warnIfMissed: false);
-  final placed = find.byKey(const Key('order-placed'));
-  var overlay = false;
+  final placedSnack = find.byWidgetPredicate((w) => w is Text && RegExp(r'^Order #\d+ placed$').hasMatch(w.data ?? ''));
+  String? snackText;
   try {
-    await waitFor(t, placed, seconds: 30, what: 'order placed overlay');
-    overlay = true;
-    await t.pump(const Duration(milliseconds: 400)); // past the fade-in
-    await shotOnce(t, 'order_placed');
+    await waitFor(t, placedSnack, seconds: 30, what: '"Order #N placed" snackbar');
+    snackText = t.widget<Text>(placedSnack.first).data;
+    await shotOnce(t, 'order_placed_snackbar');
   } on TestFailure {
-    overlay = false;
+    snackText = null;
   }
-  check(f, 'order-placed overlay shown before the PDF', overlay);
+  final snackNo = int.tryParse(RegExp(r'#(\d+)').firstMatch(snackText ?? '')?.group(1) ?? '');
+  check(f, '"Order #N placed" snackbar names a new order', snackNo != null && snackNo > maxBefore, 'snackbar "$snackText", previous max $maxBefore');
   await settle(t, 1500);
   await waitFor(t, find.byType(PdfPreviewScreen), seconds: 60, what: 'order PDF screen');
   await settle(t, 2000);

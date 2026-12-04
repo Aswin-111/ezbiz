@@ -1,7 +1,5 @@
 // lib/pages/user_details_page.dart
 import 'package:ezbiz/DetailWidgets/item_sheet.dart';
-import 'package:ezbiz/DetailWidgets/order_placed_overlay.dart';
-import 'package:ezbiz/pages/order_detail.dart';
 import 'package:ezbiz/DetailWidgets/cart_summary_card.dart';
 import 'package:ezbiz/DetailWidgets/cart_header.dart';
 import 'package:ezbiz/ui/ui.dart';
@@ -368,17 +366,11 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           // Only now is the order done; a failure above keeps the key so a
           // retry is idempotent.
           _submitter.markCompleted();
-          _showSuccessSnackBar('Order submitted successfully!');
-          // Short success overlay, then the same PDF screen as before
-          // ("View order" during it opens the order instead).
-          final ordNo = result.response!.headers['x-order-no'];
-          final view = await showOrderPlaced(context, orderNo: ordNo);
-          if (!mounted) return;
-          if (view && int.tryParse(ordNo ?? '') != null) {
-            Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailPage(ordNo: int.parse(ordNo!))));
-          } else {
-            _navigateToPdfPreview(file);
-          }
+          // Straight to the PDF, as before the redesign; a short floating
+          // snackbar names the order (X-Order-No header, display only).
+          final ordNo = result.response!.headers['x-order-no']?.trim();
+          _showSuccessSnackBar(ordNo == null || ordNo.isEmpty ? 'Order placed' : 'Order #$ordNo placed');
+          _navigateToPdfPreview(file);
         case OrderSubmitStatus.retryable:
           if (mounted) _showRetrySnackBar(result.message ?? kCantReachServer);
         case OrderSubmitStatus.rejected:
@@ -856,12 +848,21 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
   Widget _buildItemList() {
     // Show spinner in the list area only — search bar stays mounted above.
-    if (_isFetchingItems) return const ListLoading();
+    // Loading a page of the catalogue: a small syncing banner over the skeleton.
+    if (_isFetchingItems) {
+      return const Column(children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(AppSpace.gutter, 0, AppSpace.gutter, 8),
+          child: InfoBanner(key: Key('catalogue-syncing'), text: 'Loading the catalogue…', anim: AppArt.syncingAnim, icon: PhosphorIconsRegular.arrowsClockwise),
+        ),
+        Expanded(child: ListLoading()),
+      ]);
+    }
 
     if (_filteredDetails.isEmpty) {
       return const Center(
         child: SingleChildScrollView(
-          child: EmptyState(image: 'assets/images/no_results.webp', icon: PhosphorIconsRegular.magnifyingGlass, title: 'No items found', body: 'Try another name or code.', imageSize: 120),
+          child: EmptyState(image: AppArt.noResults, anim: AppArt.searchingAnim, icon: PhosphorIconsRegular.magnifyingGlass, title: 'No items found', body: 'Try another name or code.', imageSize: 120),
         ),
       );
     }
@@ -913,7 +914,8 @@ class _UserDetailsPageState extends State<UserDetailsPage>
       return const Center(
         child: SingleChildScrollView(
           child: EmptyState(
-            image: 'assets/images/empty_cart.webp',
+            image: AppArt.emptyCart,
+            anim: AppArt.emptyCartAnim,
             icon: PhosphorIconsRegular.shoppingCartSimple,
             title: 'Your cart is empty',
             body: 'Tap the search bar to add items',

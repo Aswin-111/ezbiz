@@ -5,7 +5,8 @@ Usage (from the ezbiz/ folder; needs ffmpeg + ffprobe on PATH and Pillow):
     python tool/assets/process_anim.py ANIM-01 ANIM-04   # selected IDs (or 1 4, or splash)
     python tool/assets/process_anim.py --all
 Options: --similarity / --blend override the chromakey values; --strict-fps forbids the
-frame-rate fallback described below.
+frame-rate fallback described below; --portrait / --square override a clip's crop shape;
+--start S skips the first S seconds of the source (per-clip default in CLIPS).
 
 Input : assets_src/anim/ANIM-xx_*.mp4
 Output: assets/anim/<name>.webp        animated WebP with alpha, no audio
@@ -13,7 +14,9 @@ Output: assets/anim/<name>.webp        animated WebP with alpha, no audio
 
 Pipeline: the key colour is the median of a top-left
 background patch over all frames (away from the watermark corner); then ffmpeg (-an) crops
-a centred square at 80 % of the shorter side (drops the watermark), chromakeys, despills
+a centred square at 80 % of the shorter side (drops the watermark) - or, for clips marked
+portrait (ANIM-02, a vertical clip), a centred 3:4 rectangle whose width is 80 % of the
+frame width (shrunk if the frame is too short) - chromakeys, despills
 blue, scales (lanczos) and resamples to 24 fps, piping raw RGBA frames to Python.
 Loops are cut at the frame most similar to frame 0 after >= 1.5 s; one-shots end once the
 frames have settled on the clip's final pose, which is then held for 0.5 s.
@@ -45,11 +48,15 @@ SRC = ROOT / "assets_src" / "anim"
 OUT = ROOT / "assets" / "anim"
 
 KB = 1024
-# ID -> (output name, loops?, size px, budget bytes)
+# ID -> (output name, loops?, width px, budget bytes[, options]). Options:
+#   shape: "square" (default, width x width) or "portrait" (3:4, width x width*4/3)
+#   start: seconds skipped at the start of the source (drops a lead-in that leaves the crop)
 CLIPS = {
     "ANIM-01": ("splash", False, 480, 400 * KB),
-    "ANIM-02": ("bill_saved", False, 480, 400 * KB),
-    "ANIM-03": ("order_placed", False, 480, 400 * KB),
+    "ANIM-02": ("bill_saved", False, 360, 400 * KB, {"shape": "portrait"}),  # vertical source -> 360x480
+    # The 8 s source opens with flaps/ribbons sweeping past the crop edges until ~4.1 s; from
+    # 4.25 s it is the bow settling and the check badge popping on (~2.3 s + hold).
+    "ANIM-03": ("order_placed", False, 480, 400 * KB, {"start": 4.25}),
     "ANIM-04": ("empty_cart", True, 480, 400 * KB),
     "ANIM-05": ("printing", True, 480, 400 * KB),
     "ANIM-06": ("searching", True, 480, 400 * KB),
@@ -59,7 +66,8 @@ CLIPS = {
 }
 FPS = 24
 FALLBACK_FPS = (20, 16)
-CROP = 0.80  # square crop, fraction of the shorter side
+CROP = 0.80  # square: fraction of the shorter side; portrait: fraction of the width
+PORTRAIT = (3, 4)  # width : height of the portrait crop
 QUALITIES = (70, 60, 50, 40)  # tried in order until the file fits the budget
 ALPHA_QUALITY = 50
 MIN_LOOP_S = 1.5
@@ -110,25 +118,46 @@ def sample_key(path, w, h):
     return key, drift
 
 
-def filter_chain(w, h, key, size, similarity, blend):
-    side = int(min(w, h) * CROP) // 2 * 2
-    x, y = (w - side) // 2, (h - side) // 2
+def crop_box(w, h, shape):
+    """Centred crop (cw, ch, x, y) in source pixels, even sizes."""
+    if shape == "portrait":
+        pw, ph = PORTRAIT
+        cw = min(w * CROP, h * CROP * pw / ph)
+        ch = cw * ph / pw
+    else:
+        cw = ch = min(w, h) * CROP
+    cw, ch = int(cw) // 2 * 2, int(ch) // 2 * 2
+    return cw, ch, (w - cw) // 2, (h - ch) // 2
+
+
+def out_size(size, shape):
+    """(width, height) of the output frames."""
+    if shape == "portrait":
+        pw, ph = PORTRAIT
+        return size, size * ph // pw
+    return size, size
+
+
+def filter_chain(w, h, key, dims, shape, similarity, blend):
+    cw, ch, x, y = crop_box(w, h, shape)
+    ow, oh = dims
     hexkey = "0x%02X%02X%02X" % key
     # despill with mix=0 and blue=-1 clamps B to G only where B > G: removes blue spill
     # while leaving teal (G > B), amber and white untouched.
-    return (f"crop={side}:{side}:{x}:{y},"
+    return (f"crop={cw}:{ch}:{x}:{y},"
             f"chromakey={hexkey}:{similarity}:{blend},"
             f"despill=type=blue:mix=0:expand=0:red=0:green=0:blue=-1,"
-            f"scale={size}:{size}:flags=lanczos,fps={FPS},format=rgba")
+            f"scale={ow}:{oh}:flags=lanczos,fps={FPS},format=rgba")
 
 
-def decode(path, chain, size):
-    """Run the ffmpeg chain (audio dropped) and return RGBA frames."""
-    raw = run(["ffmpeg", "-v", "error", "-i", str(path), "-an", "-sn", "-dn", "-vf", chain,
+def decode(path, chain, dims, start=0.0):
+    """Run the ffmpeg chain (audio dropped) from `start` s and return RGBA frames of size dims."""
+    seek = ["-ss", f"{start:.3f}"] if start else []
+    raw = run(["ffmpeg", "-v", "error", *seek, "-i", str(path), "-an", "-sn", "-dn", "-vf", chain,
                "-f", "rawvideo", "-pix_fmt", "rgba", "-"], binary=True)
-    n = size * size * 4
-    frames = [Image.frombytes("RGBA", (size, size), raw[i:i + n]) for i in range(0, len(raw) - n + 1, n)]
-    if size >= CHOKE_MIN_PX:
+    n = dims[0] * dims[1] * 4
+    frames = [Image.frombytes("RGBA", dims, raw[i:i + n]) for i in range(0, len(raw) - n + 1, n)]
+    if min(dims) >= CHOKE_MIN_PX:
         for f in frames:  # choke the matte 1 px: drops the blue/teal-tinted blend pixels at edges
             f.putalpha(f.getchannel("A").filter(ImageFilter.MinFilter(3)))
     return frames
@@ -227,22 +256,29 @@ def resolve_id(raw):
     fail(f"unknown clip {raw}")
 
 
-def process(cid, similarity, blend, strict_fps):
-    name, loops, size, budget = CLIPS[cid]
+def process(cid, similarity, blend, strict_fps, shape_override=None, start_override=None):
+    name, loops, size, budget, *rest = CLIPS[cid]
+    opts = rest[0] if rest else {}
+    shape = shape_override or opts.get("shape", "square")
+    start = opts.get("start", 0.0) if start_override is None else start_override
+    dims = out_size(size, shape)
     matches = sorted(SRC.glob(f"{cid}_*.mp4"))
     if not matches:
         fail(f"{cid}: no source {SRC}/{cid}_*.mp4")
     src = matches[0]
     w, h = probe_size(src)
     key, drift = sample_key(src, w, h)
-    print(f"{cid} ({'loop' if loops else 'once'}): {src.name} {w}x{h}, key #{'%02X%02X%02X' % key}"
+    cw, ch, cx, cy = crop_box(w, h, shape)
+    print(f"{cid} ({'loop' if loops else 'once'}, {shape} crop {cw}x{ch}+{cx}+{cy}): "
+          f"{src.name} {w}x{h}" + (f" from {start:.2f}s" if start else "") + f", key #{'%02X%02X%02X' % key}"
           + (f" (background drifts by {drift})" if drift > 8 else ""))
     if drift > 40:
         print("  warning: the background colour changes a lot over the clip; check the key")
 
-    small = decode(src, filter_chain(w, h, key, ANALYSIS_PX, similarity, blend), ANALYSIS_PX)
+    small_dims = out_size(ANALYSIS_PX, shape)
+    small = decode(src, filter_chain(w, h, key, small_dims, shape, similarity, blend), small_dims, start)
     keep = pick_length(on_grey(small), loops)
-    full = decode(src, filter_chain(w, h, key, size, similarity, blend), size)
+    full = decode(src, filter_chain(w, h, key, dims, shape, similarity, blend), dims, start)
     frames, final = full[:keep], full[-1]
 
     data = None
@@ -278,7 +314,7 @@ def process(cid, similarity, blend, strict_fps):
         print(f"  warning: {partial / solid:.0%} of the subject is semi-transparent -"
               " the key may be eating subject colours (try a lower --similarity)")
     assert_silent(poster)
-    print(f"  -> {dst.relative_to(ROOT).as_posix()}: {size}px, {len(seq)} frames @ {fps} fps, q={q}, "
+    print(f"  -> {dst.relative_to(ROOT).as_posix()}: {dims[0]}x{dims[1]}px, {len(seq)} frames @ {fps} fps, q={q}, "
           f"{len(data) / KB:.0f} KB, loop count {loop}, ffprobe: {n_streams} stream(s), no audio; "
           f"poster {poster.stat().st_size / KB:.0f} KB")
 
@@ -291,12 +327,18 @@ def main():
     ap.add_argument("--similarity", type=float, default=SIMILARITY, help=f"chromakey similarity (default {SIMILARITY})")
     ap.add_argument("--blend", type=float, default=BLEND, help=f"chromakey blend (default {BLEND})")
     ap.add_argument("--strict-fps", action="store_true", help=f"never drop below {FPS} fps to meet the budget")
+    shp = ap.add_mutually_exclusive_group()
+    shp.add_argument("--portrait", dest="shape", action="store_const", const="portrait",
+                     help="force a centred 3:4 portrait crop (width x width*4/3 output)")
+    shp.add_argument("--square", dest="shape", action="store_const", const="square",
+                     help="force the centred square crop")
+    ap.add_argument("--start", type=float, help="seconds to skip at the start of the source (overrides the clip's default)")
     args = ap.parse_args()
     ids = list(CLIPS) if args.all else [resolve_id(r) for r in args.ids]
     if not ids:
         ap.error("give clip IDs or --all")
     for cid in ids:
-        process(cid, args.similarity, args.blend, args.strict_fps)
+        process(cid, args.similarity, args.blend, args.strict_fps, args.shape, args.start)
 
 
 if __name__ == "__main__":

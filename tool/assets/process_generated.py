@@ -13,7 +13,8 @@ Steps per cut-out: sample the key colour from a background pixel area (top-left)
 pull a matte (distance from the key + "known foreground" projection on the edges,
 so edge colours come from the subject and not from the blue), despill blue,
 feather 1 px, trim, pad to a square with 6 % margin, export lossy WebP with alpha.
-IMG-01 (optional texture, no blue screen) is exported as a plain 1080 px wide WebP.
+IMG-01 (optional texture, no blue screen) is exported as a plain 1080 px wide WebP, only
+when the exact file assets_src/images/IMG-01_hero_texture.png exists (no glob guessing).
 Fails (exit 1) when all files in assets/images/ together exceed 1.2 MB.
 Pillow only (no numpy).
 """
@@ -153,7 +154,13 @@ def save_webp(img, path, quality):
     return path.stat().st_size
 
 
+IMG01_FILE = "IMG-01_hero_texture.png"  # exact name required for the optional texture
+
+
 def find_source(asset_id):
+    if asset_id == "IMG-01":  # only the exact, owner-approved file; never a near match
+        exact = SRC / IMG01_FILE
+        return exact if exact.is_file() else None
     matches = sorted(SRC.glob(f"{asset_id}_*.png"))
     return matches[0] if matches else None
 
@@ -163,7 +170,12 @@ def process(asset_id, debug_dir=None):
     src = find_source(asset_id)
     if src is None:
         if asset_id == "IMG-01":
-            print(f"{asset_id}: no source (optional), skipped")
+            # Glob only as a hint: near matches are reported, never processed.
+            near = [m.name for m in sorted(SRC.glob("IMG-01_*.png"))]
+            print(f"{asset_id}: skipped (optional) - expected the exact file "
+                  f"{(SRC / IMG01_FILE).relative_to(ROOT).as_posix()} (rename the chosen texture, "
+                  f"e.g. 'Translucent Teal Ribbon Waves.png', to that name)"
+                  + (f"; found {', '.join(near)} - not used, rename it" if near else ""))
             return
         fail(f"{asset_id}: no source file {SRC}/{asset_id}_*.png")
     img = Image.open(src)

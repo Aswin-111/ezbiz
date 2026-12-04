@@ -94,6 +94,7 @@ flutter:
     - assets/fonts/Roboto-Bold.ttf
     - assets/brand/
     - assets/images/
+    - assets/anim/
 
   fonts:
     - family: PlusJakartaSans

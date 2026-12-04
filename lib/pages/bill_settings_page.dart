@@ -1,13 +1,18 @@
-// Device settings for bills: logo, paper, receipt printer and test prints.
+// Device settings for bills (design_spec.md §6.14): printer card (printer,
+// connection, paper width, print mode), Wi-Fi printer address, logo, test
+// prints, and an "Advanced" row to the technical fields.
 
 import 'package:ezbiz/billing/device_settings.dart';
+import 'package:ezbiz/pages/printer_advanced_page.dart';
 import 'package:ezbiz/printing/printer_settings.dart';
 import 'package:ezbiz/printing/printer_transport.dart';
 import 'package:ezbiz/printing/test_prints.dart';
+import 'package:ezbiz/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 typedef ImageBytesPicker = Future<Uint8List?> Function();
 
@@ -189,143 +194,358 @@ class _BillSettingsPageState extends State<BillSettingsPage> {
     }
   }
 
-  Widget _number(String label, int value, int min, int max, PrinterSettings Function(int) apply, {Key? key}) {
-    return TextFormField(
-      key: key,
-      initialValue: '$value',
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: InputDecoration(labelText: '$label ($min–$max)', isDense: true, border: const OutlineInputBorder()),
-      onFieldSubmitted: (t) {
-        final n = int.tryParse(t);
-        if (n != null) _update(apply(n.clamp(min, max)));
-      },
-      onChanged: (t) {
-        final n = int.tryParse(t);
-        if (n != null && n >= min && n <= max) _update(apply(n));
-      },
+  Future<void> _openAdvanced() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => PrinterAdvancedPage(settings: _s, onChanged: _update)));
+  }
+
+  // ---- layout ----
+  static const _onTeal = Color(0xE6FFFFFF);
+  static const _onTealSoft = Color(0xB3FFFFFF);
+
+  Widget _section(String text, {String? trailing}) => Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 22, AppSpace.gutter, 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: Text(text, style: AppType.overline)),
+          if (trailing != null) Text(trailing, style: AppType.meta.copyWith(fontSize: 11, color: AppColors.ink400)),
+        ]),
+      );
+
+  Widget _gutter(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter), child: child);
+
+  /// A labelled segmented control on the teal card. [key] and the option
+  /// labels are what the E2E suite taps.
+  Widget _segmented<T>(Key key, String label, T value, Map<T, String> options, void Function(T) onChanged) {
+    final values = options.keys.toList();
+    return Row(children: [
+      SizedBox(width: 72, child: Text(label, style: AppType.meta.copyWith(color: _onTeal))),
+      Expanded(
+        child: SegmentedTabs(
+          key: key,
+          dark: true,
+          height: 40,
+          labels: options.values.toList(),
+          index: values.indexOf(value).clamp(0, values.length - 1),
+          onChanged: (i) => onChanged(values[i]),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _printerTile() => Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          color: const Color(0x1AFFFFFF),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0x29FFFFFF)),
+        ),
+        alignment: Alignment.center,
+        child: Image.asset(
+          'assets/images/printer.webp',
+          width: 46,
+          height: 46,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => const Icon(PhosphorIconsRegular.printer, size: 28, color: AppColors.surface),
+        ),
+      );
+
+  Widget _cardButton({required Key key, required String label, required VoidCallback? onTap}) => Material(
+        color: const Color(0x1FFFFFFF),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0x2EFFFFFF))),
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            child: Text(label, style: AppType.meta.copyWith(fontWeight: FontWeight.w700, color: onTap == null ? _onTealSoft : AppColors.surface)),
+          ),
+        ),
+      );
+
+  Widget _printerCard(PrinterSettings s) {
+    final bluetooth = s.connection == PrinterConnection.bluetooth;
+    final type = bluetooth ? 'Bluetooth' : 'Wi-Fi / LAN';
+    return Container(
+      key: const Key('printer-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(gradient: AppGradients.tealPanel, borderRadius: BorderRadius.circular(22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          _printerTile(),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                s.isConfigured ? s.label : 'No printer chosen',
+                key: const Key('printer-label'),
+                style: AppType.title.copyWith(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.surface),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Row(children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: s.isConfigured ? AppColors.teal400 : AppColors.amber400,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: (s.isConfigured ? AppColors.teal400 : AppColors.amber400).withValues(alpha: 0.3), spreadRadius: 3)],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    '${s.isConfigured ? 'Saved' : 'Not set up'} · $type',
+                    style: AppType.meta.copyWith(color: _onTeal),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+          if (bluetooth) ...[
+            const SizedBox(width: 8),
+            _cardButton(key: const Key('choose-printer'), label: s.isConfigured ? 'Change' : 'Choose', onTap: _busy ? null : _choosePrinter),
+          ],
+        ]),
+        const SizedBox(height: 16),
+        _segmented(const Key('connection'), 'Connect by', s.connection, const {PrinterConnection.bluetooth: 'Bluetooth', PrinterConnection.network: 'Wi-Fi / LAN'},
+            (v) => _update(s.copyWith(connection: v))),
+        const SizedBox(height: 10),
+        _segmented(const Key('paper-width'), 'Paper', s.paperMm, const {58: '58 mm', 80: '80 mm'}, (v) => _update(s.withPaper(v))),
+        const SizedBox(height: 10),
+        _segmented(const Key('print-mode'), 'Print as', s.mode, const {PrintMode.text: 'Text (fast)', PrintMode.image: 'Image'}, (v) => _update(s.copyWith(mode: v))),
+        const SizedBox(height: 10),
+        Text(
+          'Text uses printer fonts (₹ prints as Rs.). Image looks the same on every printer and prints any language, but is slower.',
+          style: AppType.meta.copyWith(fontWeight: FontWeight.w500, color: _onTeal),
+        ),
+        if (s.isConfigured)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const Key('forget-printer'),
+              onPressed: _forget,
+              style: TextButton.styleFrom(foregroundColor: AppColors.surface, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              icon: const Icon(PhosphorIconsRegular.trash, size: 16),
+              label: Text('Forget printer', style: AppType.meta.copyWith(fontWeight: FontWeight.w700, color: AppColors.surface)),
+            ),
+          ),
+      ]),
     );
   }
 
-  Widget _segmented<T>(Key key, T value, Map<T, String> options, void Function(T) onChanged) => SegmentedButton<T>(
-        key: key,
-        segments: [for (final e in options.entries) ButtonSegment(value: e.key, label: Text(e.value))],
-        selected: {value},
-        onSelectionChanged: (v) => onChanged(v.first),
+  Widget _networkCard() => AppCard(
+        key: const Key('network-card'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: AppColors.teal50, borderRadius: BorderRadius.circular(AppRadius.tile)),
+              child: const Icon(PhosphorIconsRegular.wifiHigh, size: 20, color: AppColors.teal700),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Wi-Fi printer', style: AppType.title),
+                const SizedBox(height: 2),
+                Text('The phone and printer must be on the same Wi-Fi.', style: AppType.meta.copyWith(fontWeight: FontWeight.w500)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              flex: 3,
+              child: AppTextField(
+                label: 'Printer IP address',
+                fieldKey: const Key('printer-host'),
+                controller: _host,
+                hint: '192.168.1.50',
+                keyboardType: TextInputType.url,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: AppTextField(
+                label: 'Port',
+                fieldKey: const Key('printer-port'),
+                controller: _port,
+                hint: '9100',
+                keyboardType: TextInputType.number,
+              ),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Text('The port is usually 9100.', style: AppType.meta.copyWith(fontWeight: FontWeight.w500, color: AppColors.ink400)),
+          const SizedBox(height: 12),
+          AppButton(key: const Key('save-network'), label: 'Save network printer', size: AppButtonSize.md, onPressed: _saveNetwork),
+        ]),
       );
 
-  static const _title = TextStyle(fontSize: 16, fontWeight: FontWeight.bold);
+  Widget _logoCard() {
+    final logo = _logo;
+    return AppCard(
+      key: const Key('logo-card'),
+      padding: const EdgeInsets.all(14),
+      radius: 18,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: 72,
+            height: 52,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: logo == null ? AppColors.surfaceAlt : AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: logo == null ? AppColors.ink400.withValues(alpha: 0.5) : AppColors.line),
+            ),
+            alignment: Alignment.center,
+            child: logo == null
+                ? const Icon(PhosphorIconsRegular.imageSquare, key: Key('no-logo'), size: 24, color: AppColors.ink400, semanticLabel: 'No logo')
+                : Image.memory(logo, key: const Key('logo-preview'), fit: BoxFit.contain),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Logo on bills', style: AppType.title.copyWith(fontSize: 14)),
+              const SizedBox(height: 2),
+              Text(logo == null ? 'No logo yet. It prints at the top of every bill.' : 'Printed at the top of every bill',
+                  style: AppType.meta.copyWith(fontWeight: FontWeight.w500)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: AppButton(
+              key: const Key('pick-logo'),
+              label: logo == null ? 'Choose logo' : 'Change logo',
+              icon: PhosphorIconsRegular.image,
+              variant: AppButtonVariant.secondary,
+              size: AppButtonSize.md,
+              onPressed: _busy ? null : _pickLogo,
+            ),
+          ),
+          if (logo != null) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: AppButton(
+                key: const Key('remove-logo'),
+                label: 'Remove',
+                icon: PhosphorIconsRegular.trash,
+                variant: AppButtonVariant.destructive,
+                size: AppButtonSize.md,
+                onPressed: _removeLogo,
+              ),
+            ),
+          ],
+        ]),
+      ]),
+    );
+  }
+
+  Widget _testTile(String key, IconData icon, String label, Future<Uint8List?> Function() build) {
+    final enabled = !_busy;
+    return Pressable(
+      key: Key(key),
+      onTap: enabled ? () => _testPrint(build) : null,
+      semanticLabel: 'Test print: $label',
+      child: Container(
+        height: 72,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.lineSoft),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, size: 22, color: enabled ? AppColors.teal700 : AppColors.ink400),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.meta.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: enabled ? AppColors.ink900 : AppColors.ink400),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _testGrid() {
+    final tiles = [
+      _testTile('test-ruler', PhosphorIconsRegular.ruler, 'Width ruler', () async => widthRuler(_s)),
+      _testTile('test-styles', PhosphorIconsRegular.textAa, 'Text styles', () async => textStyles(_s)),
+      _testTile('test-logo', PhosphorIconsRegular.imageSquare, 'Logo', () async => logoTest(_s, _logo)),
+      _testTile('test-cut', PhosphorIconsRegular.scissors, 'Cut', () async => cutTest(_s)),
+      _testTile('test-bill-N', PhosphorIconsRegular.receipt, 'Sample bill', () => sampleBill(_s, 'N', logo: _logo)),
+      _testTile('test-bill-R', PhosphorIconsRegular.invoice, 'Tax invoice', () => sampleBill(_s, 'R', logo: _logo)),
+      _testTile('test-bill-C', PhosphorIconsRegular.fileText, 'Bill of supply', () => sampleBill(_s, 'C', logo: _logo)),
+      _testTile('test-image', PhosphorIconsRegular.image, 'Image mode', () => imageSample(_s)),
+    ];
+    return LayoutBuilder(builder: (context, c) {
+      const gap = 10.0;
+      final w = (c.maxWidth - gap * 2) / 3;
+      return Wrap(spacing: gap, runSpacing: gap, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+    });
+  }
+
+  Widget _advancedRow() => AppCard(
+        key: const Key('printer-advanced'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        radius: 18,
+        onTap: _openAdvanced,
+        child: Row(children: [
+          const Icon(PhosphorIconsRegular.slidersHorizontal, size: 22, color: AppColors.ink700),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Advanced', style: AppType.title.copyWith(fontSize: 14)),
+              const SizedBox(height: 1),
+              Text('Characters per line, dots, paper cut, chunk size, logo command',
+                  style: AppType.meta.copyWith(fontSize: 11, fontWeight: FontWeight.w500), maxLines: 2, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          const Icon(PhosphorIconsRegular.caretRight, size: 18, color: AppColors.ink400),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
     final s = _s;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        // ---- logo ----
-        const Text('Bill logo', style: _title),
-        const SizedBox(height: 8),
-        Container(
-          height: 120,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(border: Border.all(color: Colors.black26), color: Colors.white),
-          child: _logo == null ? const Text('No logo', key: Key('no-logo')) : Image.memory(_logo!, key: const Key('logo-preview'), fit: BoxFit.contain),
-        ),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(
-            child: ElevatedButton(key: const Key('pick-logo'), onPressed: _busy ? null : _pickLogo, child: Text(_logo == null ? 'Choose logo' : 'Change logo')),
-          ),
-          if (_logo != null) ...[
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton(key: const Key('remove-logo'), onPressed: _removeLogo, child: const Text('Remove'))),
+      backgroundColor: AppColors.ground,
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(0, 8, 0, 24), children: [
+          ScreenHeader(overline: 'Settings', title: 'Printer and bill logo', onBack: () => Navigator.maybePop(context)),
+          _section('PRINTER'),
+          _gutter(_printerCard(s)),
+          if (s.connection == PrinterConnection.network) ...[
+            const SizedBox(height: 12),
+            _gutter(_networkCard()),
           ],
-        ]),
-
-        // ---- printer ----
-        const SizedBox(height: 24),
-        const Text('Printer', style: _title),
-        const SizedBox(height: 8),
-        _segmented(const Key('connection'), s.connection, const {PrinterConnection.bluetooth: 'Bluetooth', PrinterConnection.network: 'Wi-Fi / LAN'},
-            (v) => _update(s.copyWith(connection: v))),
-        const SizedBox(height: 8),
-        Text(s.isConfigured ? s.label : 'No printer chosen', key: const Key('printer-label')),
-        const SizedBox(height: 8),
-        if (s.connection == PrinterConnection.bluetooth)
-          ElevatedButton(key: const Key('choose-printer'), onPressed: _busy ? null : _choosePrinter, child: const Text('Choose Bluetooth printer'))
-        else ...[
-          TextField(key: const Key('printer-host'), controller: _host, decoration: const InputDecoration(labelText: 'Printer IP address', isDense: true, border: OutlineInputBorder())),
-          const SizedBox(height: 8),
-          TextField(
-            key: const Key('printer-port'),
-            controller: _port,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Port (usually 9100)', isDense: true, border: OutlineInputBorder()),
+          const SizedBox(height: 12),
+          _gutter(_logoCard()),
+          _section('TEST PRINTS', trailing: 'Tap to print one'),
+          _gutter(_testGrid()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 12, AppSpace.gutter, 0),
+            child: Text(kNothingPrintedHint, key: const Key('nothing-printed-hint'), style: AppType.meta.copyWith(fontWeight: FontWeight.w500)),
           ),
-          const SizedBox(height: 8),
-          ElevatedButton(key: const Key('save-network'), onPressed: _saveNetwork, child: const Text('Save network printer')),
-        ],
-        if (s.isConfigured) TextButton(key: const Key('forget-printer'), onPressed: _forget, child: const Text('Forget printer')),
-
-        // ---- paper ----
-        const SizedBox(height: 16),
-        const Text('Paper', style: _title),
-        const SizedBox(height: 8),
-        _segmented(const Key('paper-width'), s.paperMm, const {58: '58 mm', 80: '80 mm'}, (v) => _update(s.withPaper(v))),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: _number('Characters per line', s.charsPerLine, 24, 64, (n) => _s.copyWith(charsPerLine: n), key: ValueKey('cpl-${s.paperMm}'))),
-          const SizedBox(width: 8),
-          Expanded(child: _number('Printable dots', s.dots, 200, 832, (n) => _s.copyWith(dots: n), key: ValueKey('dots-${s.paperMm}'))),
+          const SizedBox(height: 12),
+          _gutter(_advancedRow()),
         ]),
-
-        // ---- print style ----
-        const SizedBox(height: 16),
-        const Text('Print mode', style: _title),
-        const SizedBox(height: 8),
-        _segmented(const Key('print-mode'), s.mode, const {PrintMode.text: 'Text (fast)', PrintMode.image: 'Image'}, (v) => _update(s.copyWith(mode: v))),
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text('Text uses printer fonts (₹ prints as Rs.). Image looks the same on every printer and prints any language, but is slower.',
-              style: TextStyle(fontSize: 12, color: Colors.black54)),
-        ),
-        const SizedBox(height: 12),
-        const Text('Logo command'),
-        const SizedBox(height: 4),
-        _segmented(const Key('logo-command'), s.logo, const {LogoCommand.raster: 'Raster (GS v 0)', LogoCommand.bitImage: 'Bit image (ESC *)', LogoCommand.off: 'Off'},
-            (v) => _update(s.copyWith(logo: v))),
-        const SizedBox(height: 12),
-        const Text('Paper cut'),
-        const SizedBox(height: 4),
-        _segmented(const Key('paper-cut'), s.cut, const {PaperCut.none: 'None', PaperCut.partial: 'Partial', PaperCut.full: 'Full'}, (v) => _update(s.copyWith(cut: v))),
-        const SizedBox(height: 8),
-        _number('Blank lines before cut', s.feedLines, 0, 10, (n) => _s.copyWith(feedLines: n)),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _number('Chunk size (bytes)', s.chunkSize, 16, 4096, (n) => _s.copyWith(chunkSize: n))),
-          const SizedBox(width: 8),
-          Expanded(child: _number('Pause (ms)', s.chunkPauseMs, 0, 1000, (n) => _s.copyWith(chunkPauseMs: n))),
-        ]),
-
-        // ---- test prints ----
-        const SizedBox(height: 24),
-        const Text('Test prints', style: _title),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          OutlinedButton(key: const Key('test-ruler'), onPressed: _busy ? null : () => _testPrint(() async => widthRuler(_s)), child: const Text('Width ruler')),
-          OutlinedButton(key: const Key('test-styles'), onPressed: _busy ? null : () => _testPrint(() async => textStyles(_s)), child: const Text('Text styles')),
-          OutlinedButton(key: const Key('test-logo'), onPressed: _busy ? null : () => _testPrint(() async => logoTest(_s, _logo)), child: const Text('Logo')),
-          OutlinedButton(key: const Key('test-image'), onPressed: _busy ? null : () => _testPrint(() => imageSample(_s)), child: const Text('Image mode')),
-          OutlinedButton(key: const Key('test-cut'), onPressed: _busy ? null : () => _testPrint(() async => cutTest(_s)), child: const Text('Cut')),
-          for (final g in const ['R', 'C', 'N'])
-            OutlinedButton(
-              key: Key('test-bill-$g'),
-              onPressed: _busy ? null : () => _testPrint(() => sampleBill(_s, g, logo: _logo)),
-              child: Text('Sample bill $g'),
-            ),
-        ]),
-        const Padding(padding: EdgeInsets.only(top: 12), child: Text(kNothingPrintedHint, key: Key('nothing-printed-hint'), style: TextStyle(fontSize: 12, color: Colors.black54))),
-      ]),
+      ),
     );
   }
 }

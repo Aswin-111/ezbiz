@@ -177,7 +177,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.descendant(of: find.byType(ShopItemCard).first, matching: find.byKey(const Key('add-item'))));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(ElevatedButton, 'Add'));
+      await t.tap(find.byKey(const Key('item-save')));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     });

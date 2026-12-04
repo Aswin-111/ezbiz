@@ -61,7 +61,7 @@ Future<void> openBillCart(WidgetTester t, BillServer s, {Map<String, dynamic>? u
   await t.pumpAndSettle();
   await t.tap(find.descendant(of: find.byType(ShopItemCard), matching: find.byKey(const Key('add-item'))));
   await t.pumpAndSettle();
-  await t.tap(find.text('Add'));
+  await t.tap(find.byKey(const Key('item-save')));
   await t.pumpAndSettle();
   // The "Item added to cart!" SnackBar covers the bottom bar until it times out.
   t.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();

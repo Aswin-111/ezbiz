@@ -178,14 +178,14 @@ void main() {
       find.widgetWithText(TextFormField, 'Wholesale'),
     );
     expect(field.enabled, isFalse); // read-only
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.byKey(const Key('item-save')));
     await tester.pumpAndSettle();
 
     // Re-open the line from the cart.
     await tester.tap(find.byKey(const Key('cart-edit')).first);
     await tester.pumpAndSettle();
     expect('WS ₹${dialogWholesale()}', cardText);
-    Navigator.of(tester.element(find.text('Add'))).pop();
+    Navigator.of(tester.element(find.byKey(const Key('item-save')))).pop();
     await tester.pumpAndSettle();
 
     // The order request carries no wholesale rate (body unchanged).

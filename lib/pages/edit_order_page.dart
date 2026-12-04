@@ -1,4 +1,6 @@
 // lib/pages/user_details_page.dart
+import 'package:ezbiz/DetailWidgets/item_sheet.dart';
+import 'package:ezbiz/ui/ui.dart';
 import 'package:ezbiz/DetailWidgets/cart_header.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -911,308 +913,43 @@ class _EditOrderPageState extends State<EditOrderPage>
 
   void _showItemDialog(Map<String, dynamic> item) {
     final controllers = _createControllers(item);
+    final inCart = _isItemAlreadyAdded(item);
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder:
-          (dialogContext) => Dialog(
-            backgroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 40,
-            ),
-            child: StatefulBuilder(
-              builder:
-                  (context, setDialogState) => Container(
-                    width: double.infinity,
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(context).size.height * 0.75,
-                      maxWidth: 500,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Header
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 5,
-                          ),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF4F6F5),
-                            borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(20),
-                              topRight: Radius.circular(20),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  item['item_name'] ?? "Edit Item",
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black87,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              IconButton(
-                                icon: Icon(
-                                  Icons.close,
-                                  color: Colors.grey[600],
-                                  size: 24,
-                                ),
-                                padding: const EdgeInsets.all(5),
-                                constraints: const BoxConstraints(),
-                                onPressed: () => Navigator.pop(dialogContext),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Content
-                        Flexible(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(20),
-                            child: Form(
-                              key: _formKey,
-                              child: Column(
-                                children: [
-                                  // Stock + MRP (2 in row)
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Stock',
-                                          controllers['stock']!,
-                                          enabled: false,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'MRP',
-                                          controllers['mrp']!,
-                                          enabled: false,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      // Read-only wholesale rate (item_price2); never used for money.
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Wholesale',
-                                          controllers['wholesale']!,
-                                          enabled: false,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  // Tax + Discount + Quantity (3 in row)
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Tax',
-                                          controllers['tax']!,
-                                          onChanged: (_) {
-                                            _recalculateFromRate(controllers);
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Discount',
-                                          controllers['discount']!,
-                                          onChanged: (_) {
-                                            _recalculateSubtotal(controllers);
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Quantity',
-                                          controllers['qty']!,
-                                          autofocus: true,
-                                          onChanged: (_) {
-                                            _recalculateSubtotal(controllers);
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  // Rate + Net Rate + Free (3 in row)
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Rate',
-                                          controllers['rate']!,
-                                          onChanged: (_) {
-                                            _recalculateFromRate(controllers);
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Net Rate',
-                                          controllers['netrate']!,
-                                          onChanged: (_) {
-                                            _recalculateFromNetRate(
-                                              controllers,
-                                            );
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Free',
-                                          controllers['free']!,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        flex: 2,
-                                        child: _buildDialogField(
-                                          'Offer Remark',
-                                          controllers['offer']!,
-                                          maxLines: 1,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        flex: 1,
-                                        child: _buildDialogField(
-                                          'Subtotal',
-                                          controllers['subtotal']!,
-                                          enabled: false,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        // Actions
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            border: Border(
-                              top: BorderSide(
-                                color: Colors.grey[200]!,
-                                width: 1,
-                              ),
-                            ),
-                            borderRadius: const BorderRadius.only(
-                              bottomLeft: Radius.circular(20),
-                              bottomRight: Radius.circular(20),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: TextButton(
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    backgroundColor: Colors.grey[100],
-                                  ),
-                                  onPressed: () => Navigator.pop(dialogContext),
-                                  child: Text(
-                                    'Cancel',
-                                    style: TextStyle(
-                                      color: Colors.grey[700],
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0A8371),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    elevation: 0,
-                                  ),
-                                  onPressed: () {
-                                    if (_formKey.currentState!.validate()) {
-                                      final updatedItem = _collectUpdatedItem(
-                                        item,
-                                        controllers,
-                                      );
-                                      // _addItemToOrder(
-                                      //     item, updatedItem);
-                                      // Navigator.pop(dialogContext);
-                                      // _showSuccessSnackBar(
-                                      //     'Item added to cart!');
-                                      _addItemToOrder(item, updatedItem);
-                                      setState(
-                                        () => _showShopDetails = false,
-                                      ); // ✅ go to cart after add
-                                      Navigator.pop(dialogContext);
-                                      _showSuccessSnackBar(
-                                        'Item added to cart!',
-                                      );
-                                    }
-                                  },
-                                  child: const Text(
-                                    'Add',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-            ),
-          ),
+    showItemSheet(
+      context,
+      builder: (dialogContext) => ItemSheet(
+        item: item,
+        controllers: controllers,
+        formKey: _formKey,
+        field: _buildDialogField,
+        inCart: inCart,
+        onRateInputs: () => _recalculateFromRate(controllers),
+        onQtyInputs: () => _recalculateSubtotal(controllers),
+        onNetRate: () => _recalculateFromNetRate(controllers),
+        onCancel: () => Navigator.pop(dialogContext),
+        onDelete: inCart
+            ? () {
+                Navigator.pop(dialogContext);
+                _confirmDeleteItem(item);
+              }
+            : null,
+        onSave: () {
+          if (_formKey.currentState!.validate()) {
+            final updatedItem = _collectUpdatedItem(
+              item,
+              controllers,
+            );
+            _addItemToOrder(item, updatedItem);
+            setState(
+              () => _showShopDetails = false,
+            ); // ✅ go to cart after add
+            Navigator.pop(dialogContext);
+            _showSuccessSnackBar(
+              'Item added to cart!',
+            );
+          }
+        },
+      ),
     );
   }
 
@@ -1332,38 +1069,17 @@ class _EditOrderPageState extends State<EditOrderPage>
           isNumericField
               ? [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))]
               : null,
-      style: TextStyle(
+      style: AppType.num(AppType.title.copyWith(
         fontSize: 15,
-        color: enabled ? Colors.black87 : Colors.grey[600],
-        fontWeight: FontWeight.w500,
-      ),
+        fontWeight: FontWeight.w600,
+        color: enabled ? AppColors.ink900 : AppColors.ink500,
+      )),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(
-          fontSize: 14,
-          color: Colors.grey[600],
-          fontWeight: FontWeight.w500,
-        ),
         filled: true,
-        fillColor: enabled ? Colors.grey[50] : Colors.grey[200],
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF0A8371), width: 2),
-        ),
-        disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
+        fillColor: enabled ? AppColors.surfaceAlt : AppColors.ground,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
+          horizontal: 12,
           vertical: 14,
         ),
       ),

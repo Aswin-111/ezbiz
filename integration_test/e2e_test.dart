@@ -322,7 +322,7 @@ Future<void> addItem(WidgetTester t, Map<String, dynamic> item, {required String
 
 /// The item dialog's Add, then wait until the dialog has really closed.
 Future<void> tapAdd(WidgetTester t) async {
-  await tap(t, find.widgetWithText(ElevatedButton, 'Add'));
+  await tap(t, find.byKey(const Key('item-save')));
   await waitGone(t, dialogField('Quantity'));
   clearSnackBars(t);
   await settle(t, 200);

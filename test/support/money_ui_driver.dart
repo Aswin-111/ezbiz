@@ -140,14 +140,14 @@ Future<void> typeInto(
 }
 
 Future<void> tapDialogAdd(WidgetTester t) async {
-  await t.tap(find.widgetWithText(ElevatedButton, 'Add'));
+  await t.tap(find.byKey(const Key('item-save')));
   await t.pumpAndSettle();
   clearSnackBars(t);
   await t.pump();
 }
 
 Future<void> tapDialogCancel(WidgetTester t) async {
-  await t.tap(find.widgetWithText(TextButton, 'Cancel'));
+  await t.tap(find.byKey(const Key('item-cancel')));
   await t.pumpAndSettle();
 }
 

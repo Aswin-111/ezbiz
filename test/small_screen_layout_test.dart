@@ -165,6 +165,36 @@ void main() {
       }
     });
 
+    testWidgets('text scale 1.3 with a 400 dp keyboard: cart view and catalogue loading never overflow', (t) async {
+      addTearDown(t.view.reset);
+      setScreen(t, 0);
+      await t.pumpWidget(ScreenUtilInit(
+        designSize: const Size(375, 812),
+        child: MaterialApp(
+          key: UniqueKey(),
+          builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.3)), child: child!),
+          home: UserDetailsPage(
+            userData: const {'cust_code': '1001', 'cust_name': 'APOLLO MEDICALS', 'cust_type': 'R'},
+            compCode: '110111',
+            custType: 'R',
+            api: mockApi((r) async => shopDetailsPage(catalogue, const {'page': 1, 'limit': 20})),
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+      await t.tap(find.descendant(of: find.byType(ShopItemCard).first, matching: find.byKey(const Key('add-item'))));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('item-save')));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: 'cart view at 1.3 text, no keyboard');
+      // The keyboard only opens from the search field (the card collapses to
+      // a bar and the chips step aside while typing).
+      await t.tap(find.descendant(of: find.byType(ItemSearchBar), matching: find.byType(TextField)));
+      setScreen(t, 400);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: 'search focused with a 400 dp keyboard at 1.3 text');
+    });
+
     testWidgets('cart with items (no text field there, so no keyboard)', (t) async {
       addTearDown(t.view.reset);
       setScreen(t, 0);

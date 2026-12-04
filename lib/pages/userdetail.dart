@@ -850,13 +850,18 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     // Show spinner in the list area only — search bar stays mounted above.
     // Loading a page of the catalogue: a small syncing banner over the skeleton.
     if (_isFetchingItems) {
-      return const Column(children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(AppSpace.gutter, 0, AppSpace.gutter, 8),
-          child: InfoBanner(key: Key('catalogue-syncing'), text: 'Loading the catalogue…', spinner: true),
-        ),
-        Expanded(child: ListLoading()),
-      ]);
+      // Too little room (keyboard open, large text): the skeleton alone.
+      return LayoutBuilder(
+        builder: (context, box) => box.maxHeight < 160
+            ? const ListLoading()
+            : const Column(children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(AppSpace.gutter, 0, AppSpace.gutter, 8),
+                  child: InfoBanner(key: Key('catalogue-syncing'), text: 'Loading the catalogue…', spinner: true),
+                ),
+                Expanded(child: ListLoading()),
+              ]),
+      );
     }
 
     if (_filteredDetails.isEmpty) {
@@ -925,43 +930,39 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     }
 
     final units = _cartUnits;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 4, 12, 6),
-          child: Row(children: [
-            Expanded(
-              child: Text(
-                '${_addedItems.length} ${_addedItems.length == 1 ? 'item' : 'items'} · ${formatQty(units)} ${units == 1 ? 'unit' : 'units'}',
-                key: const Key('cart-count'),
-                style: AppType.num(AppType.title),
-              ),
-            ),
-            TextButton.icon(
-              key: const Key('cart-add-items'),
-              onPressed: () => setState(() => _showShopDetails = true),
-              icon: const Icon(PhosphorIconsBold.plus, size: 16),
-              label: const Text('Add items'),
-            ),
-          ]),
-        ),
+    // The count row scrolls with the lines, so nothing overflows when the
+    // keyboard or large text leaves little height.
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 6),
+      child: Row(children: [
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
-            itemCount: _addedItems.length + 1,
-            itemBuilder: (context, index) {
-              if (index == _addedItems.length) return CartSummaryCard(lines: _addedItems);
-              final item = _addedItems[index];
-              return CartItemCard(
-                item: item,
-                onEdit: () => _showItemDialog(item),
-                onDelete: () => _confirmDeleteItem(item),
-              );
-            },
+          child: Text(
+            '${_addedItems.length} ${_addedItems.length == 1 ? 'item' : 'items'} · ${formatQty(units)} ${units == 1 ? 'unit' : 'units'}',
+            key: const Key('cart-count'),
+            style: AppType.num(AppType.title),
           ),
         ),
-      ],
+        TextButton.icon(
+          key: const Key('cart-add-items'),
+          onPressed: () => setState(() => _showShopDetails = true),
+          icon: const Icon(PhosphorIconsBold.plus, size: 16),
+          label: const Text('Add items'),
+        ),
+      ]),
+    );
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+      itemCount: _addedItems.length + 2,
+      itemBuilder: (context, index) {
+        if (index == 0) return header;
+        if (index == _addedItems.length + 1) return CartSummaryCard(lines: _addedItems);
+        final item = _addedItems[index - 1];
+        return CartItemCard(
+          item: item,
+          onEdit: () => _showItemDialog(item),
+          onDelete: () => _confirmDeleteItem(item),
+        );
+      },
     );
   }
 

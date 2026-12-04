@@ -266,7 +266,7 @@ class AppChip extends StatelessWidget {
           child: Container(
             height: height,
             padding: EdgeInsets.symmetric(horizontal: count != null ? 12 : 14),
-            alignment: Alignment.center,
+            // No alignment here: in a Wrap it would stretch the chip full width.
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (check && selected) ...[const Icon(PhosphorIconsBold.check, size: 14, color: AppColors.amber400), const SizedBox(width: 6)],
               Text(label, style: AppType.meta.copyWith(fontSize: 13, fontWeight: selected ? FontWeight.w700 : FontWeight.w600, color: selected ? AppColors.surface : AppColors.ink700)),

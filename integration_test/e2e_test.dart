@@ -486,7 +486,16 @@ Future<void> flowCart(WidgetTester t) async {
   final maxBefore = (before['data'] as List).map((o) => (o as Map)['ord_no'] as num).fold<num>(0, (a, b) => b > a ? b : a);
   // The order-placed overlay shows for ~1.2 s, then the PDF opens as before.
   await tap(t, find.text('Place order'), ms: 150);
-  if (find.byKey(const Key('order-placed')).evaluate().isNotEmpty) await shotOnce(t, 'order_placed');
+  final placed = find.byKey(const Key('order-placed'));
+  var overlay = false;
+  try {
+    await waitFor(t, placed, seconds: 30, what: 'order placed overlay');
+    overlay = true;
+    await shotOnce(t, 'order_placed');
+  } on TestFailure {
+    overlay = false;
+  }
+  check(f, 'order-placed overlay shown before the PDF', overlay);
   await settle(t, 1500);
   await waitFor(t, find.byType(PdfPreviewScreen), seconds: 60, what: 'order PDF screen');
   await settle(t, 2000);

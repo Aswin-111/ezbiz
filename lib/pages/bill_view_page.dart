@@ -243,11 +243,15 @@ class _BillViewPageState extends State<BillViewPage> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           AppButton(
             key: const Key('bill-print'),
-            label: _printerLine.isEmpty ? 'Print bill' : 'Print bill  ·  $_printerLine',
+            label: 'Print bill',
             icon: PhosphorIconsRegular.printer,
             loading: _printing,
             onPressed: doc == null || _printing ? null : () => _print(),
           ),
+          if (_printerLine.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(_printerLine, key: const Key('bill-printer-line'), style: AppType.meta, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
           const SizedBox(height: 10),
           Row(children: [
             Expanded(

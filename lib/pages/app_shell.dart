@@ -5,9 +5,9 @@ import 'package:ezbiz/billing/company.dart';
 import 'package:ezbiz/pages/history_tab.dart';
 import 'package:ezbiz/pages/home.dart';
 import 'package:ezbiz/pages/home_dashboard.dart';
+import 'package:ezbiz/pages/insights_page.dart';
 import 'package:ezbiz/ui/ui.dart';
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 enum ShellTab { home, customers, history, insights }
 
@@ -69,7 +69,7 @@ class _AppShellState extends State<AppShell> {
         ShellTab.home => const HomeDashboard(),
         ShellTab.customers => UserDataPage(pickMode: _pickMode),
         ShellTab.history => HistoryTab(showBills: _company.hasBills, showOrders: _company.hasOrders || !_company.hasBills),
-        ShellTab.insights => const InsightsPlaceholder(),
+        ShellTab.insights => const InsightsPage(),
       };
 
   @override
@@ -129,33 +129,6 @@ class _TabBody extends StatelessWidget {
     return MediaQuery(
       data: mq.copyWith(padding: mq.padding.copyWith(bottom: keyboard ? mq.padding.bottom : mq.padding.bottom + navSpace)),
       child: child,
-    );
-  }
-}
-
-/// Insights arrives in stage 5 (GET /insights); until then a calm placeholder.
-class InsightsPlaceholder extends StatelessWidget {
-  const InsightsPlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListView(
-        key: const Key('insights-placeholder'),
-        padding: EdgeInsets.fromLTRB(AppSpace.gutter, 12, AppSpace.gutter, MediaQuery.paddingOf(context).bottom),
-        children: [
-          Text('Insights', style: AppType.h1),
-          const SizedBox(height: 4),
-          Text('Sales trends, best months and top items', style: AppType.body.copyWith(color: AppColors.ink500)),
-          const SizedBox(height: 40),
-          const EmptyState(
-            image: 'assets/images/insights_empty.webp',
-            icon: PhosphorIconsRegular.chartBar,
-            title: 'Coming soon',
-            body: 'Charts of your sales will appear here in the next update.',
-          ),
-        ],
-      ),
     );
   }
 }

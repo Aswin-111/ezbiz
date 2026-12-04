@@ -72,6 +72,8 @@ void main() {
       expect(presetRange(DatePreset.lastMonth, _now), _r(DateTime(2026, 11, 1), DateTime(2026, 11, 30), 'lastMonth'));
       expect(presetRange(DatePreset.finYear, _now), _r(DateTime(2026, 4, 1), DateTime(2026, 12, 4), 'finYear'));
       expect(presetRange(DatePreset.last7, _now).days, 7);
+      expect(presetRange(DatePreset.last30, _now).days, 30);
+      expect(presetRange(DatePreset.last30, _now).to, presetRange(DatePreset.today, _now).to);
     });
 
     test('a UTC instant that is already the next day in IST', () {
@@ -94,7 +96,7 @@ void main() {
     });
 
     test('labels', () {
-      expect([for (final p in DatePreset.values) p.label(_now)], ['Today', 'Yesterday', 'Last 7 days', 'This month', 'Last month', 'FY 26-27']);
+      expect([for (final p in DatePreset.values) p.label(_now)], ['Today', 'Yesterday', 'Last 7 days', 'Last 30 days', 'This month', 'Last month', 'FY 26-27']);
       expect(presetRange(DatePreset.finYear, _now).presetLabel, 'FY 26-27');
       expect(_r(DateTime(2026, 12, 1), DateTime(2026, 12, 2)).presetLabel, 'Custom');
     });

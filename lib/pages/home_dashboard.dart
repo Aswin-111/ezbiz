@@ -1,6 +1,8 @@
-// §6.4 Home dashboard. Built from data the app already has: the rep's orders
-// (GET /order-reports) and bills (GET /bill-reports) for the last 7 days,
-// summed on the device for display. Stage 5 switches this to GET /insights.
+// §6.4 Home dashboard. The Today card and the week chart come from
+// GET /insights (the 7 IST days ending today). An older server without that
+// route (or a failed call) falls back to summing the rep's orders
+// (GET /order-reports) and bills (GET /bill-reports) on the device, and the
+// week chart is hidden. Recent activity always comes from those two lists.
 import 'dart:convert';
 
 import 'package:ezbiz/billing/company.dart';
@@ -10,6 +12,7 @@ import 'package:ezbiz/pages/bill_view_page.dart';
 import 'package:ezbiz/pages/order_detail.dart';
 import 'package:ezbiz/pages/settings_page.dart';
 import 'package:ezbiz/services/api_client.dart';
+import 'package:ezbiz/services/insights_api.dart';
 import 'package:ezbiz/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -120,6 +123,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
   CompanyInfo _company = CompanyInfo.ordersOnly;
   String _repName = '';
   DashboardSummary? _summary;
+  /// Server numbers for the last 7 days; null on an older server or error.
+  Insights? _insights;
   String? _error;
   bool _loading = true;
 
@@ -152,16 +157,20 @@ class _HomeDashboardState extends State<HomeDashboard> {
     // Two weeks: this week's columns and the trend against the week before.
     final from = f.format(today.subtract(const Duration(days: 13)));
     final to = f.format(today);
+    // Never throws; null means "use the on-device numbers".
+    final insightsFuture = fetchInsights(_api, range: presetRange(DatePreset.last7, _now));
     try {
       final showOrders = company.hasOrders || !company.hasBills;
       final results = await Future.wait([
         showOrders ? _rows('/order-reports', from, to) : Future.value(<Map<String, dynamic>>[]),
         company.hasBills ? _rows('/bill-reports', from, to) : Future.value(<Map<String, dynamic>>[]),
       ]);
+      final insights = await insightsFuture;
       if (!mounted) return;
       setState(() {
         _company = company;
         _repName = name;
+        _insights = insights;
         _summary = DashboardSummary([
           ...results[0].map(ActivityEntry.order),
           ...results[1].map(ActivityEntry.bill),
@@ -169,12 +178,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
         _loading = false;
       });
     } catch (e) {
+      final insights = await insightsFuture;
       if (!mounted) return;
       setState(() {
         _company = company;
         _repName = name;
+        _insights = insights;
         _loading = false;
-        _error = e is ApiException ? kCantReachServer : 'Could not load today\'s sales.';
+        _error = e is ApiException ? kCantReachServer : (insights != null ? 'Could not load recent activity.' : 'Could not load today\'s sales.');
       });
     }
   }
@@ -224,7 +235,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           children: [
             _topBar(),
             const SizedBox(height: 18),
-            if (_loading && _summary == null)
+            if (_loading && _summary == null && _insights == null)
               const SkeletonList(count: 3, rowHeight: 120, padding: EdgeInsets.zero)
             else ...[
               if (_error != null) ...[_errorCard(), const SizedBox(height: 14)],
@@ -232,8 +243,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
               const SizedBox(height: 14),
               _tiles(),
               const SizedBox(height: 14),
-              if (_summary != null) _week(),
-              const SizedBox(height: 18),
+              // No week chart without server numbers (older server).
+              if (_insights != null) ...[_week(), const SizedBox(height: 18)] else const SizedBox(height: 4),
               if (_summary != null) ..._recent(),
             ],
           ],
@@ -261,18 +272,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
     ]);
   }
 
-  Widget _errorCard() => AppCard(
-        color: AppColors.amber50,
-        borderColor: AppColors.amber100,
-        child: Row(children: [
-          const Icon(PhosphorIconsRegular.warningCircle, size: 20, color: AppColors.amber700),
-          const SizedBox(width: 10),
-          Expanded(child: Text(_error!, style: AppType.meta.copyWith(color: AppColors.amberNoteText))),
-          TextButton(onPressed: _load, child: const Text('Try again')),
-        ]),
-      );
+  Widget _errorCard() => InfoBanner(text: _error!, anim: AppArt.offlineAnim, icon: PhosphorIconsRegular.cloudSlash, warning: true, actionLabel: 'Try again', onAction: _load);
 
   Widget _today() {
+    final ins = _insights;
+    if (ins != null && ins.daily.isNotEmpty) return _todayFromInsights(ins);
     final s = _summary;
     final today = DateTime(_now.year, _now.month, _now.day);
     final yesterday = today.subtract(const Duration(days: 1));
@@ -293,6 +297,27 @@ class _HomeDashboardState extends State<HomeDashboard> {
     );
   }
 
+  /// Today = the last daily entry, yesterday the one before it (trend).
+  Widget _todayFromInsights(Insights ins) {
+    final day = ins.daily.last;
+    final yesterday = ins.daily.length > 1 ? ins.daily[ins.daily.length - 2] : null;
+    final date = day.day ?? presetRange(DatePreset.today, _now).to;
+    final stats = <TodayStat>[
+      if (_company.hasOrders || !_company.hasBills) TodayStat(label: 'Orders', value: '${day.ordersCount}'),
+      if (_company.hasBills) ...[
+        TodayStat(label: 'Bills', value: '${day.billsCount}'),
+        TodayStat(label: 'Collected', value: compactRupees(day.collectedPaise / 100), dot: true),
+      ],
+    ];
+    return TodayCard(
+      key: const Key('today-card'),
+      amount: day.salesPaise / 100,
+      dateLabel: DateFormat('EEE, d MMM').format(date),
+      trendPercent: yesterday == null ? null : percentChange(day.salesPaise, yesterday.salesPaise),
+      stats: stats,
+    );
+  }
+
   Widget _tiles() {
     final tiles = <Widget>[
       if (_company.hasOrders || !_company.hasBills)
@@ -309,8 +334,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   Widget _week() {
-    final s = _summary!;
-    final trend = percentChange(s.weekTotal, s.previousWeekTotal);
+    final ins = _insights!;
+    final days = ins.daily.length > 7 ? ins.daily.sublist(ins.daily.length - 7) : ins.daily;
+    final weekSales = [for (final d in days) d.salesPaise / 100];
+    final weekLabels = [for (final d in days) d.day == null ? '' : DateFormat('EEE').format(d.day!)];
+    final weekTotal = ins.totals.salesPaise / 100;
+    final trend = percentChange(ins.totals.salesPaise, ins.previousTotals.salesPaise);
     return AppCard(
       key: const Key('week-card'),
       radius: 22,
@@ -319,7 +348,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         SectionHeader('This week', action: 'Insights', onAction: () => ShellScope.maybeOf(context)?.select(ShellTab.insights)),
         const SizedBox(height: 2),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          AmountText(s.weekTotal, size: 20, showPaise: false),
+          AmountText(weekTotal, size: 20, showPaise: false),
           if (trend != null) ...[
             const SizedBox(width: 8),
             Text('${trend >= 0 ? '+' : '−'}${trend.abs().toStringAsFixed(1)}%', style: AppType.num(AppType.meta.copyWith(fontWeight: FontWeight.w700, color: trend >= 0 ? AppColors.teal800 : AppColors.dangerText))),
@@ -327,8 +356,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
         ]),
         const SizedBox(height: 10),
         // No chart without data (§7): a line of text instead.
-        if (s.weekTotal > 0)
-          WeekColumns(values: s.weekSales, labels: [for (final d in s.week) DateFormat('EEE').format(d)], highlight: 6)
+        if (weekSales.any((v) => v > 0))
+          WeekColumns(values: weekSales, labels: weekLabels, highlight: weekSales.length - 1)
         else
           Padding(
             key: const Key('week-empty'),

@@ -53,7 +53,7 @@ class DateRange {
   String toString() => 'DateRange(${DateFormat('yyyy-MM-dd').format(from)} .. ${DateFormat('yyyy-MM-dd').format(to)}, $preset)';
 }
 
-enum DatePreset { today, yesterday, last7, thisMonth, lastMonth, finYear }
+enum DatePreset { today, yesterday, last7, last30, thisMonth, lastMonth, finYear }
 
 extension DatePresetLabel on DatePreset {
   /// Chip label; the FY one depends on [now] ("FY 26-27").
@@ -61,6 +61,7 @@ extension DatePresetLabel on DatePreset {
         DatePreset.today => 'Today',
         DatePreset.yesterday => 'Yesterday',
         DatePreset.last7 => 'Last 7 days',
+        DatePreset.last30 => 'Last 30 days',
         DatePreset.thisMonth => 'This month',
         DatePreset.lastMonth => 'Last month',
         DatePreset.finYear => 'FY ${finYearLabel(now)}',
@@ -75,6 +76,7 @@ DateRange presetRange(DatePreset p, DateTime now) {
     DatePreset.today => (t, t),
     DatePreset.yesterday => (DateTime(t.year, t.month, t.day - 1), DateTime(t.year, t.month, t.day - 1)),
     DatePreset.last7 => (DateTime(t.year, t.month, t.day - 6), t),
+    DatePreset.last30 => (DateTime(t.year, t.month, t.day - 29), t),
     DatePreset.thisMonth => (DateTime(t.year, t.month, 1), t),
     DatePreset.lastMonth => (DateTime(t.year, t.month - 1, 1), DateTime(t.year, t.month, 0)),
     DatePreset.finYear => (finYearRange(now).start, t),

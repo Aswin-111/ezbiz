@@ -14,7 +14,7 @@ class CustomerBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
       child: Material(
-        color: const Color(0xFF6C63FF),
+        color: const Color(0xFF0A8371),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           key: const Key('customer-bar'),

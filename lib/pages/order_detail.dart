@@ -52,7 +52,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       SnackBar(
         content: Text(message),
         backgroundColor:
-            isError ? Colors.red.shade400 : const Color(0xFF6C63FF),
+            isError ? Colors.red.shade400 : const Color(0xFF0A8371),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 80, 16, 0),
         duration: const Duration(milliseconds: 1200),
@@ -267,9 +267,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Color _statusColor(String status) {
     if (status.toUpperCase() == "BILLED" || status == "Y")
-      return Color(0xFF4CAF50);
+      return Color(0xFF0A8371);
     if (status.toUpperCase() == "PENDING" || status == "N")
-      return Color(0xFFFF9800);
+      return Color(0xFFE08D00);
     if (status.toUpperCase() == "CANCELLED" || status == "C") {
       return Colors.red;
     }
@@ -307,7 +307,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               icon: Icon(Icons.refresh),
               label: Text("Retry"),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Color(0xFF6C63FF),
+                backgroundColor: Color(0xFF0A8371),
                 foregroundColor: Colors.white,
                 padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 12.h),
                 shape: RoundedRectangleBorder(
@@ -397,9 +397,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       margin: EdgeInsets.only(bottom: 12.h),
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: Color(0xFFF8F9FE),
+        color: Color(0xFFF4F6F5),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Color(0xFFEEEDFF)),
+        border: Border.all(color: Color(0xFFEFFAF8)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -435,7 +435,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     vertical: 4.h,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEEDFF),
+                    color: const Color(0xFFEFFAF8),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -443,7 +443,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     style: TextStyle(
                       fontSize: 11.sp,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF6C63FF),
+                      color: const Color(0xFF0A8371),
                     ),
                   ),
                 ),
@@ -466,7 +466,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 child: Container(
                   padding: EdgeInsets.all(8.w),
                   decoration: BoxDecoration(
-                    color: Color(0xFF6C63FF).withOpacity(0.1),
+                    color: Color(0xFF0A8371).withOpacity(0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -477,7 +477,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                         style: TextStyle(
                           fontSize: 12.sp,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF6C63FF),
+                          color: Color(0xFF0A8371),
                         ),
                       ),
                       Text(
@@ -485,7 +485,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                         style: TextStyle(
                           fontSize: 15.sp,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF6C63FF),
+                          color: Color(0xFF0A8371),
                         ),
                       ),
                     ],
@@ -540,14 +540,14 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       padding: EdgeInsets.all(18.w),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF6C63FF), Color(0xFF5A52E0)],
+          colors: [Color(0xFF0A8371), Color(0xFF5A52E0)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Color(0xFF6C63FF).withOpacity(0.3),
+            color: Color(0xFF0A8371).withOpacity(0.3),
             blurRadius: 20,
             offset: Offset(0, 8),
           ),
@@ -607,9 +607,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     return ScreenUtilInit(
       designSize: Size(375, 812),
       child: Scaffold(
-        backgroundColor: Color(0xFFF8F9FE),
+        backgroundColor: Color(0xFFF4F6F5),
         appBar: AppBar(
-          backgroundColor: Color(0xFFF8F9FE),
+          backgroundColor: Color(0xFFF4F6F5),
           elevation: 0,
           leading: IconButton(
             icon: Icon(Icons.arrow_back, color: Colors.black87),
@@ -648,7 +648,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 },
                 icon: Icon(
                   Icons.edit_outlined,
-                  color: _isBilled ? Colors.grey : const Color(0xFF6C63FF),
+                  color: _isBilled ? Colors.grey : const Color(0xFF0A8371),
                 ),
               ),
             if (!_isLoading)
@@ -664,7 +664,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             if (!_isLoading)
               IconButton(
                 onPressed: _fetchOrderDetails,
-                icon: const Icon(Icons.refresh, color: Color(0xFF6C63FF)),
+                icon: const Icon(Icons.refresh, color: Color(0xFF0A8371)),
               ),
           ],
         ),
@@ -676,7 +676,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ? _buildErrorState()
                 : RefreshIndicator(
                   onRefresh: _fetchOrderDetails,
-                  color: const Color(0xFF6C63FF),
+                  color: const Color(0xFF0A8371),
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.all(20.w),
@@ -822,19 +822,19 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                               onPressed: _addNewItem,
                               icon: const Icon(
                                 Icons.add,
-                                color: Color(0xFF6C63FF),
+                                color: Color(0xFF0A8371),
                               ),
                               label: const Text(
                                 "Add New Item",
                                 style: TextStyle(
-                                  color: Color(0xFF6C63FF),
+                                  color: Color(0xFF0A8371),
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
                                 padding: EdgeInsets.symmetric(vertical: 14.h),
                                 side: const BorderSide(
-                                  color: Color(0xFF6C63FF),
+                                  color: Color(0xFF0A8371),
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
@@ -861,7 +861,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               Container(
                 color: Colors.white.withOpacity(0.75),
                 child: const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF6C63FF)),
+                  child: CircularProgressIndicator(color: Color(0xFF0A8371)),
                 ),
               ),
           ],

@@ -706,7 +706,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF4CAF50),
+        backgroundColor: const Color(0xFF0A8371),
         behavior: SnackBarBehavior.floating,
 
         // 🔥 THIS FIXES THE OVERLAP
@@ -730,7 +730,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: const Color(0xFFE57373),
+        backgroundColor: const Color(0xFFC2413A),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 100, 16, 0),
         duration: const Duration(milliseconds: 1200),
@@ -745,14 +745,14 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     return ScreenUtilInit(
       designSize: const Size(375, 812),
       // child: Scaffold(
-      //   backgroundColor: const Color(0xFFF8F9FE),
+      //   backgroundColor: const Color(0xFFF4F6F5),
       //   appBar: _buildAppBar(),
       //   body: _buildBody(),
       // ),
       child: WillPopScope(
         onWillPop: _onWillPop,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF8F9FE),
+          backgroundColor: const Color(0xFFF4F6F5),
           appBar: _buildAppBar(),
           body: Stack(
             children: [
@@ -798,7 +798,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6C63FF),
+                  color: const Color(0xFF0A8371),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -1058,7 +1058,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
                             vertical: 5,
                           ),
                           decoration: const BoxDecoration(
-                            color: Color(0xFFF8F9FE),
+                            color: Color(0xFFF4F6F5),
                             borderRadius: BorderRadius.only(
                               topLeft: Radius.circular(20),
                               topRight: Radius.circular(20),
@@ -1280,7 +1280,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
                               Expanded(
                                 child: ElevatedButton(
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF6C63FF),
+                                    backgroundColor: const Color(0xFF0A8371),
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(
                                       vertical: 14,
@@ -1395,7 +1395,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(
-                          0xFF6C63FF,
+                          0xFF0A8371,
                         ), // match app theme
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1471,7 +1471,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF6C63FF), width: 2),
+          borderSide: const BorderSide(color: Color(0xFF0A8371), width: 2),
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -1548,7 +1548,7 @@ Widget _buildGeneratingBillLoader() {
           const SizedBox(height: 20),
 
           const CircularProgressIndicator(
-            color: Color(0xFF6C63FF),
+            color: Color(0xFF0A8371),
             strokeWidth: 3,
           ),
 
@@ -1559,7 +1559,7 @@ Widget _buildGeneratingBillLoader() {
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF6C63FF),
+              color: Color(0xFF0A8371),
             ),
           ),
 

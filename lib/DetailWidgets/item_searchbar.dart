@@ -29,7 +29,7 @@ class ItemSearchBar extends StatelessWidget {
         decoration: InputDecoration(
           hintText: 'Search for items...',
           hintStyle: TextStyle(color: Colors.grey[400]),
-          prefixIcon: const Icon(Icons.search, color: Color(0xFF6C63FF)),
+          prefixIcon: const Icon(Icons.search, color: Color(0xFF0A8371)),
           suffixIcon: controller.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear, color: Colors.grey),

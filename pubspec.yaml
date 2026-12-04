@@ -54,6 +54,11 @@ dependencies:
   # 13.x pulls permission_handler_android 14, whose Kotlin build script needs newer
   # tooling than AGP 8.7.
   permission_handler: ">=12.0.1 <13.0.0"
+  # Redesign (pinned; pure Dart, build with Flutter 3.41 / AGP 8.7, no network at runtime)
+  phosphor_flutter: 2.1.0
+  fl_chart: 1.3.2
+  flutter_animate: 4.5.2
+  animations: 2.2.0
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +75,7 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   # SHA-256 check of the shared money test vectors (already a transitive dep)
   crypto: ^3.0.0
+  flutter_native_splash: 2.4.7
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -86,6 +92,28 @@ flutter:
     - assets/animation/
     - assets/fonts/Roboto-Regular.ttf
     - assets/fonts/Roboto-Bold.ttf
+    - assets/brand/
+    - assets/images/
+
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
+          weight: 800
+    - family: NotoSansMalayalam
+      fonts:
+        - asset: assets/fonts/NotoSansMalayalam-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansMalayalam-Bold.ttf
+          weight: 700
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see
@@ -113,3 +141,14 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Native splash (shown before Flutter starts): white + the owner's logo.
+# Regenerate with: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#FFFFFF"
+  image: assets/brand/logo.png
+  android_12:
+    color: "#FFFFFF"
+    image: assets/brand/logo.png
+  ios: false
+  web: false

@@ -160,9 +160,9 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFF6C63FF),
-              Color(0xFF8B83FF),
-              Color(0xFFA5A6F6),
+              Color(0xFF0A8371),
+              Color(0xFF0B9A85),
+              Color(0xFF7FD8CA),
             ],
           ),
         ),
@@ -290,7 +290,7 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
         child: Icon(
           Icons.shopping_bag_rounded,
           size: 60,
-          color: Color(0xFF6C63FF),
+          color: Color(0xFF0A8371),
         ),
       ),
     );
@@ -402,7 +402,7 @@ class _WelcomePageState extends State<WelcomePage> with TickerProviderStateMixin
         child: ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: isPrimary ? Colors.white : Colors.white.withOpacity(0.2),
-            foregroundColor: isPrimary ? Color(0xFF6C63FF) : Colors.white,
+            foregroundColor: isPrimary ? Color(0xFF0A8371) : Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),

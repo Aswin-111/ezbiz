@@ -209,7 +209,7 @@ class _StockPageState extends State<StockPage>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: const Color(0xFF4CAF50),
+        backgroundColor: const Color(0xFF0A8371),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
@@ -220,7 +220,7 @@ class _StockPageState extends State<StockPage>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: const Color(0xFFE57373),
+        backgroundColor: const Color(0xFFC2413A),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
@@ -444,7 +444,7 @@ class _StockPageState extends State<StockPage>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
                   decoration: const BoxDecoration(
-                    color: Color(0xFFF8F9FE),
+                    color: Color(0xFFF4F6F5),
                     borderRadius: BorderRadius.only(
                       topLeft: Radius.circular(20),
                       topRight: Radius.circular(20),
@@ -593,7 +593,7 @@ class _StockPageState extends State<StockPage>
                       Expanded(
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF6C63FF),
+                            backgroundColor: const Color(0xFF0A8371),
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -729,7 +729,7 @@ Widget _totalBar() {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FE),
+      backgroundColor: const Color(0xFFF4F6F5),
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.white,
@@ -744,7 +744,7 @@ Widget _totalBar() {
         actions: [
           IconButton(
             onPressed: _fetchStocks,
-            icon: const Icon(Icons.refresh, color: Color(0xFF6C63FF)),
+            icon: const Icon(Icons.refresh, color: Color(0xFF0A8371)),
           ),
         ],
       ),

@@ -51,7 +51,7 @@ class ShopItemCard extends StatelessWidget {
             height: 60,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF6C63FF), Color(0xFF8B83FF)],
+                colors: [Color(0xFF0A8371), Color(0xFF0B9A85)],
               ),
               borderRadius: BorderRadius.circular(15),
             ),
@@ -84,11 +84,11 @@ class ShopItemCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEEEDFF),
+                        color: const Color(0xFFEFFAF8),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: const Icon(Icons.inventory,
-                          size: 14, color: Color(0xFF6C63FF)),
+                          size: 14, color: Color(0xFF0A8371)),
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -128,12 +128,12 @@ class ShopItemCard extends StatelessWidget {
   Container(
     decoration: BoxDecoration(
       gradient: const LinearGradient(
-        colors: [Color(0xFF6C63FF), Color(0xFF8B83FF)],
+        colors: [Color(0xFF0A8371), Color(0xFF0B9A85)],
       ),
       borderRadius: BorderRadius.circular(15),
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF6C63FF).withOpacity(0.3),
+          color: const Color(0xFF0A8371).withOpacity(0.3),
           blurRadius: 10,
           offset: const Offset(0, 4),
         ),

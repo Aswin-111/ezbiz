@@ -18,7 +18,7 @@ class CustomerInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Color badgeColor =
-        custType == 'W' ? const Color(0xFFFF6B9D) : const Color(0xFFFFC947);
+        custType == 'W' ? const Color(0xFFA8352F) : const Color(0xFFFCA309);
     String badgeText = custType == 'W' ? 'Wholesale' : 'Retail';
 
     return Container(
@@ -26,14 +26,14 @@ class CustomerInfoCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF6C63FF), Color(0xFF8B83FF)],
+          colors: [Color(0xFF0A8371), Color(0xFF0B9A85)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6C63FF).withOpacity(0.3),
+            color: const Color(0xFF0A8371).withOpacity(0.3),
             blurRadius: 15,
             offset: const Offset(0, 5),
           ),

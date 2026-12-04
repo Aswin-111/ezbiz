@@ -26,8 +26,8 @@
 //               padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 10.h),
 //               decoration: BoxDecoration(
 //                 color: selectedArea == "All"
-//                     ? const Color(0xFF6C63FF)
-//                     : const Color(0xFFEEEDFF),
+//                     ? const Color(0xFF0A8371)
+//                     : const Color(0xFFEFFAF8),
 //                 borderRadius: BorderRadius.circular(20),
 //               ),
 //               child: Text(
@@ -37,7 +37,7 @@
 //                   fontWeight: FontWeight.w600,
 //                   color: selectedArea == "All"
 //                       ? Colors.white
-//                       : const Color(0xFF6C63FF),
+//                       : const Color(0xFF0A8371),
 //                 ),
 //               ),
 //             ),
@@ -50,7 +50,7 @@
 //             child: Container(
 //               padding: EdgeInsets.symmetric(horizontal: 14.w),
 //               decoration: BoxDecoration(
-//                 color: const Color(0xFFF8F9FE),
+//                 color: const Color(0xFFF4F6F5),
 //                 borderRadius: BorderRadius.circular(20),
 //                 border: Border.all(color: Colors.grey.shade300),
 //               ),
@@ -67,7 +67,7 @@
 //   isExpanded: true,
 
 //   // ✅ ADD THIS LINE
-//   dropdownColor: const Color(0xFFF8F9FE), // your desired background
+//   dropdownColor: const Color(0xFFF4F6F5), // your desired background
 
 //   items: areas
 //       .where((e) => e != "All")
@@ -145,8 +145,8 @@ class AreaSearchDropdown extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 10.h),
               decoration: BoxDecoration(
                 color: selectedArea == "All"
-                    ? const Color(0xFF6C63FF)
-                    : const Color(0xFFEEEDFF),
+                    ? const Color(0xFF0A8371)
+                    : const Color(0xFFEFFAF8),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
@@ -156,7 +156,7 @@ class AreaSearchDropdown extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   color: selectedArea == "All"
                       ? Colors.white
-                      : const Color(0xFF6C63FF),
+                      : const Color(0xFF0A8371),
                 ),
               ),
             ),
@@ -172,7 +172,7 @@ class AreaSearchDropdown extends StatelessWidget {
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8F9FE),
+                  color: const Color(0xFFF4F6F5),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: Colors.grey.shade300),
                 ),
@@ -309,7 +309,7 @@ class _AreaPickerSheetState extends State<_AreaPickerSheet> {
                           },
                         ),
                   filled: true,
-                  fillColor: const Color(0xFFF8F9FE),
+                  fillColor: const Color(0xFFF4F6F5),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(color: Colors.grey.shade300),
@@ -342,7 +342,7 @@ class _AreaPickerSheetState extends State<_AreaPickerSheet> {
                       ),
                     ),
                     trailing: isSelected
-                        ? const Icon(Icons.check, color: Color(0xFF6C63FF))
+                        ? const Icon(Icons.check, color: Color(0xFF0A8371))
                         : null,
                     onTap: () => widget.onPick(area),
                   );

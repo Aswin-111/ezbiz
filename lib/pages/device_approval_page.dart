@@ -71,17 +71,18 @@ class DeviceApprovalPage extends StatelessWidget {
               const SizedBox(height: 8),
               SizedBox(
                 height: 200,
-                // ANIM-09 (loop) when present, else IMG-03, else the drawn art.
-                child: Image.asset(
-                  context.reduceMotion ? AppArt.posterOf(AppArt.waitingAnim) : AppArt.waitingAnim,
-                  height: 200,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, __, ___) => Image.asset(
-                    AppArt.deviceApproval,
-                    height: 200,
-                    errorBuilder: (_, __, ___) => const _ApprovalArt(),
+                // IMG-03 still (else the drawn art) with a soft teal ring
+                // pulsing behind the shield; no ring under reduce motion.
+                child: Stack(alignment: Alignment.center, children: [
+                  const Align(alignment: Alignment(0.22, 0.28), child: _PulseRing()),
+                  AppearIn(
+                    child: Image.asset(
+                      AppArt.deviceApproval,
+                      height: 200,
+                      errorBuilder: (_, __, ___) => const _ApprovalArt(),
+                    ),
                   ),
-                ),
+                ]),
               ),
               const SizedBox(height: 8),
               Text('Waiting for approval', textAlign: TextAlign.center, style: AppType.h1.copyWith(fontSize: 24)),
@@ -196,6 +197,62 @@ class _ApprovalArt extends StatelessWidget {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// A teal ring that grows and fades behind the shield, every 2 s.
+class _PulseRing extends StatefulWidget {
+  const _PulseRing();
+
+  @override
+  State<_PulseRing> createState() => _PulseRingState();
+}
+
+class _PulseRingState extends State<_PulseRing> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(seconds: 2));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.reduceMotion) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.reduceMotion) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) {
+        final t = Curves.easeOut.transform(_c.value);
+        final d = 56 + 64 * t;
+        return Container(
+          key: const Key('approval-pulse'),
+          width: d,
+          height: d,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.teal500.withValues(alpha: 0.16 * (1 - t)),
+            border: Border.all(color: AppColors.teal500.withValues(alpha: 0.35 * (1 - t)), width: 2),
+          ),
+        );
+      },
     );
   }
 }

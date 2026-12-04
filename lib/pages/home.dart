@@ -501,7 +501,6 @@ class _UserDataPageState extends State<UserDataPage>
                         ? Center(
                           child: EmptyState(
                             image: AppArt.offline,
-                            anim: AppArt.offlineAnim,
                             icon: PhosphorIconsRegular.cloudSlash,
                             title: "Couldn't load customers",
                             body: _loadError!,

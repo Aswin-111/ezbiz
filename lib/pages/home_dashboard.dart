@@ -272,7 +272,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     ]);
   }
 
-  Widget _errorCard() => InfoBanner(text: _error!, anim: AppArt.offlineAnim, icon: PhosphorIconsRegular.cloudSlash, warning: true, actionLabel: 'Try again', onAction: _load);
+  Widget _errorCard() => InfoBanner(text: _error!, icon: PhosphorIconsRegular.cloudSlash, warning: true, actionLabel: 'Try again', onAction: _load);
 
   Widget _today() {
     final ins = _insights;

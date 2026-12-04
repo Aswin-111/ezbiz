@@ -853,7 +853,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
       return const Column(children: [
         Padding(
           padding: EdgeInsets.fromLTRB(AppSpace.gutter, 0, AppSpace.gutter, 8),
-          child: InfoBanner(key: Key('catalogue-syncing'), text: 'Loading the catalogue…', anim: AppArt.syncingAnim, icon: PhosphorIconsRegular.arrowsClockwise),
+          child: InfoBanner(key: Key('catalogue-syncing'), text: 'Loading the catalogue…', spinner: true),
         ),
         Expanded(child: ListLoading()),
       ]);
@@ -862,7 +862,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     if (_filteredDetails.isEmpty) {
       return const Center(
         child: SingleChildScrollView(
-          child: EmptyState(image: AppArt.noResults, anim: AppArt.searchingAnim, icon: PhosphorIconsRegular.magnifyingGlass, title: 'No items found', body: 'Try another name or code.', imageSize: 120),
+          child: EmptyState(image: AppArt.noResults, icon: PhosphorIconsRegular.magnifyingGlass, title: 'No items found', body: 'Try another name or code.', imageSize: 120),
         ),
       );
     }
@@ -915,7 +915,6 @@ class _UserDetailsPageState extends State<UserDetailsPage>
         child: SingleChildScrollView(
           child: EmptyState(
             image: AppArt.emptyCart,
-            anim: AppArt.emptyCartAnim,
             icon: PhosphorIconsRegular.shoppingCartSimple,
             title: 'Your cart is empty',
             body: 'Tap the search bar to add items',

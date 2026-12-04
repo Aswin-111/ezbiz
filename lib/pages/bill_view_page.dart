@@ -282,11 +282,14 @@ class _BillViewPageState extends State<BillViewPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Illustration(
-                          anim: AppArt.printingAnim,
-                          image: AppArt.printer,
-                          icon: PhosphorIconsRegular.printer,
-                          size: 120,
+                        // IMG-08 still with a gentle pulse, plus a progress bar.
+                        const Pulse(
+                          child: Illustration(image: AppArt.printer, icon: PhosphorIconsRegular.printer, size: 120, animate: false),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: 140,
+                          child: LinearProgressIndicator(minHeight: 4, borderRadius: BorderRadius.circular(4), value: context.reduceMotion ? 0.6 : null),
                         ),
                         const SizedBox(height: 10),
                         Text('Printing…', style: AppType.h3),
@@ -325,26 +328,8 @@ class _BillViewPageState extends State<BillViewPage> {
                         ? Column(
                           children: [
                             const SizedBox(height: 12),
-                            // IMG-10 still (the ANIM-02 clip was rejected); the code
-                            // check is the fallback when the image is missing.
-                            SizedBox(
-                              height: 120,
-                              // ANIM-02 (plays once) when present, else IMG-10, else a code check.
-                              child: Image.asset(
-                                context.reduceMotion
-                                    ? AppArt.posterOf(AppArt.billSavedAnim)
-                                    : AppArt.billSavedAnim,
-                                height: 120,
-                                gaplessPlayback: true,
-                                errorBuilder:
-                                    (_, __, ___) => Image.asset(
-                                      AppArt.billSaved,
-                                      height: 120,
-                                      errorBuilder:
-                                          (_, __, ___) => const _SavedCheck(),
-                                    ),
-                              ),
-                            ),
+                            // IMG-10 still: slides up, then a check badge pops.
+                            const _SavedHeaderArt(),
                             const SizedBox(height: 8),
                             Text(
                               'Bill saved',
@@ -554,4 +539,62 @@ class _SavedCheck extends StatelessWidget {
       color: AppColors.surface,
     ),
   );
+}
+
+/// Bill saved (§10): the receipt still slides up 24 dp and fades in, then a
+/// teal check badge pops with a soft spring. Still only under reduce motion.
+class _SavedHeaderArt extends StatefulWidget {
+  const _SavedHeaderArt();
+
+  @override
+  State<_SavedHeaderArt> createState() => _SavedHeaderArtState();
+}
+
+class _SavedHeaderArtState extends State<_SavedHeaderArt> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = Image.asset(AppArt.billSaved, height: 120, errorBuilder: (_, __, ___) => const _SavedCheck());
+    final badge = Container(
+      key: const Key('bill-saved-badge'),
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.teal600, border: Border.all(color: AppColors.surface, width: 3), boxShadow: AppShadows.tealGlow),
+      child: const Icon(PhosphorIconsBold.check, size: 18, color: AppColors.surface),
+    );
+    if (context.reduceMotion) {
+      return SizedBox(height: 120, width: 150, child: Stack(children: [Center(child: still), Positioned(right: 4, top: 2, child: badge)]));
+    }
+    final rise = CurvedAnimation(parent: _c, curve: const Interval(0, 0.45, curve: Curves.easeOutCubic));
+    final pop = CurvedAnimation(parent: _c, curve: const Interval(0.45, 1, curve: Curves.elasticOut));
+    return SizedBox(
+      height: 120,
+      width: 150,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) => Stack(children: [
+          Center(
+            child: Opacity(
+              opacity: rise.value.clamp(0.0, 1.0),
+              child: Transform.translate(offset: Offset(0, 24 * (1 - rise.value)), child: still),
+            ),
+          ),
+          Positioned(right: 4, top: 2, child: Transform.scale(scale: pop.value.clamp(0.0, 1.4), child: badge)),
+        ]),
+      ),
+    );
+  }
 }

@@ -203,7 +203,7 @@ class HistorySummaryCard extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
-              child: AmountText(mainAmount, size: 24, color: AppColors.surface, symbolColor: AppColors.amber400, paiseColor: const Color(0xB8FFFFFF)),
+              child: AmountText(mainAmount, size: 24, color: AppColors.surface, symbolColor: AppColors.amber100, paiseColor: const Color(0xE6FFFFFF)),
             ),
           ),
         ]),
@@ -343,7 +343,6 @@ class HistoryEmpty extends StatelessWidget {
               title: title,
               body: body,
               image: error ? AppArt.offline : AppArt.noResults,
-              anim: error ? AppArt.offlineAnim : null,
               icon: error ? PhosphorIconsRegular.cloudSlash : PhosphorIconsRegular.receipt,
               imageSize: 120,
             ),

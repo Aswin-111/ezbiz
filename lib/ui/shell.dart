@@ -118,86 +118,150 @@ class AppBottomSheet extends StatelessWidget {
   }
 }
 
-/// Image or clip (160 dp), title, one line of body, optional button.
-/// Asset names of the processed images and clips (§11–§12). Any of them may
-/// be missing from a build; every slot falls back to the next option.
+/// Asset names of the processed still images (§11). Any of them may be
+/// missing from a build; every slot falls back to an icon. No videos are used
+/// anywhere (owner decision): motion is done in code.
 abstract final class AppArt {
-  static const emptyCartAnim = 'assets/anim/empty_cart.webp';
   static const emptyCart = 'assets/images/empty_cart.webp';
-  static const searchingAnim = 'assets/anim/searching.webp';
   static const noResults = 'assets/images/no_results.webp';
-  static const offlineAnim = 'assets/anim/offline.webp';
   static const offline = 'assets/images/offline.webp';
-  static const printingAnim = 'assets/anim/printing.webp';
   static const printer = 'assets/images/printer.webp';
-  static const syncingAnim = 'assets/anim/syncing.webp';
-  static const waitingAnim = 'assets/anim/waiting_approval.webp';
   static const deviceApproval = 'assets/images/device_approval.webp';
   static const noCustomers = 'assets/images/no_customers.webp';
   static const insightsEmpty = 'assets/images/insights_empty.webp';
-  static const billSavedAnim = 'assets/anim/bill_saved.webp';
   static const billSaved = 'assets/images/bill_saved.webp';
-
-  /// "assets/anim/x.webp" → "assets/anim/x_poster.png".
-  static String posterOf(String anim) => anim.replaceFirst(RegExp(r'\.webp$'), '_poster.png');
 }
 
-/// A clip (animated WebP, silent) when present and motion is allowed, else
-/// its poster, else the still image, else an icon in a soft circle. Animated
-/// images stop when their route or tab is off screen (TickerMode), so loops
-/// pause by themselves. Never used inside list rows.
-class Illustration extends StatelessWidget {
-  const Illustration({super.key, this.anim, this.image, this.icon, this.size = 160});
+/// Fade + slight scale-in (0.92 → 1) when it first appears; nothing moves
+/// under reduce motion.
+class AppearIn extends StatefulWidget {
+  const AppearIn({super.key, required this.child, this.duration = AppMotion.emphasized, this.delay = Duration.zero, this.slide = 0});
 
-  final String? anim;
-  final String? image;
-  final IconData? icon;
-  final double size;
+  final Widget child;
+  final Duration duration;
+  final Duration delay;
+  /// Optional upward slide in dp (bill saved: 24).
+  final double slide;
+
+  @override
+  State<AppearIn> createState() => _AppearInState();
+}
+
+class _AppearInState extends State<AppearIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: widget.delay + widget.duration)..forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final reduce = context.reduceMotion;
+    if (context.reduceMotion) return widget.child;
+    final start = widget.delay.inMicroseconds / _c.duration!.inMicroseconds;
+    final a = CurvedAnimation(parent: _c, curve: Interval(start, 1, curve: AppMotion.emphasizedCurve));
+    return AnimatedBuilder(
+      animation: a,
+      child: widget.child,
+      builder: (_, child) => Opacity(
+        opacity: a.value.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, widget.slide * (1 - a.value)),
+          child: Transform.scale(scale: widget.slide > 0 ? 1 : 0.92 + 0.08 * a.value, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// A gentle repeating pulse (scale 1 → 1.04 → 1) for "in progress" art.
+/// Static under reduce motion; stops with its route/tab (TickerMode).
+class Pulse extends StatefulWidget {
+  const Pulse({super.key, required this.child, this.period = const Duration(milliseconds: 1400), this.amount = 0.04});
+  final Widget child;
+  final Duration period;
+  final double amount;
+
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: widget.period);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.reduceMotion) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.reduceMotion) return widget.child;
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (_, child) => Transform.scale(scale: 1 + widget.amount * Curves.easeInOut.transform(_c.value), child: child),
+    );
+  }
+}
+
+/// A still image (fades and scales in once), else an icon in a soft circle.
+class Illustration extends StatelessWidget {
+  const Illustration({super.key, this.image, this.icon, this.size = 160, this.animate = true});
+
+  final String? image;
+  final IconData? icon;
+  final double size;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
     Widget iconFallback() => Container(
           width: size * 0.6,
           height: size * 0.6,
           decoration: const BoxDecoration(color: AppColors.teal50, shape: BoxShape.circle),
           child: Icon(icon ?? PhosphorIconsRegular.magnifyingGlass, size: size * 0.26, color: AppColors.teal700),
         );
-    Widget asset(String path, Widget Function() orElse) =>
-        Image.asset(path, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: (_, __, ___) => orElse());
-    // A clip shows its poster (or the still) until its first frame is decoded.
-    Widget clip(String path, Widget Function() orElse) => Image.asset(
-          path,
-          width: size,
-          height: size,
-          fit: BoxFit.contain,
-          gaplessPlayback: true,
-          errorBuilder: (_, __, ___) => orElse(),
-          frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : asset(AppArt.posterOf(path), orElse),
-        );
-    Widget still() => image == null ? iconFallback() : asset(image!, iconFallback);
-    Widget child;
-    if (anim == null) {
-      child = still();
-    } else if (reduce) {
-      child = asset(AppArt.posterOf(anim!), still); // posters only under reduce motion
-    } else {
-      child = clip(anim!, still);
-    }
-    return ExcludeSemantics(child: SizedBox(width: size, height: size, child: Center(child: child)));
+    final still = image == null
+        ? iconFallback()
+        : Image.asset(image!, width: size, height: size, fit: BoxFit.contain, errorBuilder: (_, __, ___) => iconFallback());
+    final box = SizedBox(width: size, height: size, child: Center(child: still));
+    return ExcludeSemantics(child: animate ? AppearIn(child: box) : box);
   }
 }
 
-/// Image or clip (160 dp), title, one line of body, optional button.
+/// Still image (160 dp), title, one line of body, optional button.
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.title, this.body, this.image, this.anim, this.icon, this.actionLabel, this.onAction, this.imageSize = 160});
+  const EmptyState({super.key, required this.title, this.body, this.image, this.icon, this.actionLabel, this.onAction, this.imageSize = 160});
 
   final String title;
   final String? body;
   /// Still image (IMG-xx); [icon] is the fallback when it is missing.
   final String? image;
-  /// Optional clip (ANIM-xx), preferred over [image] when present.
-  final String? anim;
   final IconData? icon;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -208,7 +272,7 @@ class EmptyState extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Illustration(anim: anim, image: image, icon: icon, size: imageSize),
+        Illustration(image: image, icon: icon, size: imageSize),
         const SizedBox(height: 12),
         Text(title, style: AppType.h3, textAlign: TextAlign.center),
         if (body != null) ...[
@@ -224,14 +288,15 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// Small inline banner (offline / syncing): optional 40 dp clip or icon,
+/// Small inline banner (offline / syncing): icon or a small code spinner,
 /// one line of text, optional action.
 class InfoBanner extends StatelessWidget {
-  const InfoBanner({super.key, required this.text, this.anim, this.icon = PhosphorIconsRegular.info, this.actionLabel, this.onAction, this.warning = false});
+  const InfoBanner({super.key, required this.text, this.icon = PhosphorIconsRegular.info, this.spinner = false, this.actionLabel, this.onAction, this.warning = false});
 
   final String text;
-  final String? anim;
   final IconData icon;
+  /// Small progress spinner in place of the icon (catalogue syncing).
+  final bool spinner;
   final String? actionLabel;
   final VoidCallback? onAction;
   final bool warning;
@@ -239,13 +304,22 @@ class InfoBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = warning ? AppColors.amberNoteText : AppColors.teal800;
+    final reduce = context.reduceMotion;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
       decoration: BoxDecoration(color: warning ? AppColors.amber50 : AppColors.teal50, borderRadius: BorderRadius.circular(AppRadius.input)),
       child: Row(children: [
-        anim == null
-            ? Padding(padding: const EdgeInsets.all(8), child: Icon(icon, size: 20, color: fg))
-            : Illustration(anim: anim, icon: icon, size: 40),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: spinner
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  // Reduce motion: a still ring instead of a spinning one.
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: fg, value: reduce ? 0.7 : null),
+                )
+              : Icon(icon, size: 20, color: fg),
+        ),
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: AppType.meta.copyWith(color: fg))),
         if (actionLabel != null) TextButton(onPressed: onAction, child: Text(actionLabel!)),

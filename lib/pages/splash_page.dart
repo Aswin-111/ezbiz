@@ -13,12 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// App version shown on the splash (kept in step with pubspec.yaml).
-const kAppVersion = '1.2.0';
+const kAppVersion = '1.3.0';
 
-/// Processed Grok clip (tool/assets/process_anim.py); the code animation is
-/// used when it is missing or reduce motion is on.
-const kSplashClip = 'assets/anim/splash.webp';
-const kSplashPoster = 'assets/anim/splash_poster.png';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key, this.minDuration = const Duration(milliseconds: 900)});
@@ -33,23 +29,12 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
   late final AnimationController _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
   double _progress = 0;
   String _status = 'Starting…';
-  bool? _hasClip;
 
   @override
   void initState() {
     super.initState();
     _intro.forward();
-    _checkClip();
     _start();
-  }
-
-  Future<void> _checkClip() async {
-    try {
-      await rootBundle.load(kSplashClip);
-      if (mounted) setState(() => _hasClip = true);
-    } catch (_) {
-      if (mounted) setState(() => _hasClip = false);
-    }
   }
 
   void _step(double p, String s) {
@@ -140,9 +125,6 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
   }
 
   Widget _logo(bool reduce) {
-    if (_hasClip == true) {
-      return Image.asset(reduce ? kSplashPoster : kSplashClip, width: 176, height: 176, gaplessPlayback: true, errorBuilder: (_, __, ___) => const BrandLogo(size: 176));
-    }
     if (reduce) return const BrandLogo(size: 176);
     // Code animation (§10): scale 0.86 → 1 with a fade (420 ms), then one
     // amber shine across the logo (600 ms).

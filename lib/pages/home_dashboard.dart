@@ -253,12 +253,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
         ]),
       ),
       SquareIconButton(
-        icon: PhosphorIconsRegular.bell,
-        tooltip: 'Notifications',
-        onPressed: () => showAppSnackbar(context, "You're all caught up.", icon: PhosphorIconsRegular.bell),
-      ),
-      const SizedBox(width: 8),
-      SquareIconButton(
         key: const Key('home-settings'),
         icon: PhosphorIconsRegular.gear,
         tooltip: 'Settings',

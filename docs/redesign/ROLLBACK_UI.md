@@ -17,8 +17,10 @@ The redesign ("Logo teal & amber", `design_spec.md` v2) is built so the old look
 | ezbiz | `main` | `5dab3c6` |
 | ezbiz | `ui/legacy` | `5dab3c6` |
 | ezbiz | tag `ui-legacy-v1.2.0` | `5dab3c6` |
-| ezbiz | `feat/redesign` | `2f525d2` |
-| backend | `main` | `696eb61` |
+| ezbiz | `feat/redesign` | `60ad1a5` (code; this file is updated in the commit after it) |
+| backend | `main` | `86564e6` (`/insights` merged in `696eb61`) |
+
+The review APKs (`review_builds/ezbiz-1.3.0-redesign-arm64.apk` and `-armv7.apk`) were built from `60ad1a5`.
 
 `feat/redesign` is NOT merged into `main` yet. It is waiting for owner approval.
 

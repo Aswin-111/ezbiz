@@ -10,19 +10,19 @@ The redesign ("Logo teal & amber", `design_spec.md` v2) is built so the old look
 | Branch with the old UI | `ui/legacy` | `5dab3c6` (never gets redesign commits) |
 | Redesign work | `feat/redesign` | branched from `main` at `5dab3c6` |
 
-## Current branch heads (2026-12-05)
+## Branch heads at the merge (2026-12-05)
 
 | Repo | Ref | Commit |
 |---|---|---|
-| ezbiz | `main` | `5dab3c6` |
+| ezbiz | `main` | `d4a28af` (redesign merge; this file is updated in the commit after it) |
 | ezbiz | `ui/legacy` | `5dab3c6` |
 | ezbiz | tag `ui-legacy-v1.2.0` | `5dab3c6` |
-| ezbiz | `feat/redesign` | `60ad1a5` (code; this file is updated in the commit after it) |
-| backend | `main` | `86564e6` (`/insights` merged in `696eb61`) |
+| ezbiz | `feat/redesign` | `fadc58d` (merged) |
+| backend | `main` | `0dea356` (`/insights` merged in `696eb61`; IST order dates `d92959b`) |
 
 The review APKs (`review_builds/ezbiz-1.3.0-redesign-arm64.apk` and `-armv7.apk`) were built from `60ad1a5`.
 
-`feat/redesign` is NOT merged into `main` yet. It is waiting for owner approval.
+The owner approved the redesign; it was merged into `main` on 2026-12-05 as `d4a28af` (version 1.3.0+4).
 
 ## Rules while the redesign is in progress
 
@@ -43,7 +43,7 @@ Record the merge commit here:
 
 | Merge commit | Date | Version |
 |---|---|---|
-| _(not merged yet)_ | | |
+| `d4a28af` | 2026-12-05 | 1.3.0+4 |
 
 ## Bringing the old UI back
 

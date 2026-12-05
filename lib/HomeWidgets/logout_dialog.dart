@@ -19,11 +19,11 @@ Future<void> showLogoutConfirmationDialog(BuildContext context) async {
             Container(
               padding: EdgeInsets.all(15.w),
               decoration: BoxDecoration(
-                color: Color(0xFFFFE5EE),
+                color: Color(0xFFFBEAE8),
                 shape: BoxShape.circle,
               ),
               child: Icon(Icons.logout,
-                  color: Color(0xFFFF6B9D), size: 35.sp),
+                  color: Color(0xFFA8352F), size: 35.sp),
             ),
             SizedBox(height: 15.h),
             Text(
@@ -69,7 +69,7 @@ Future<void> showLogoutConfirmationDialog(BuildContext context) async {
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Color(0xFFFF6B9D),
+                    backgroundColor: Color(0xFFA8352F),
                     padding: EdgeInsets.symmetric(vertical: 15.h),
                     elevation: 0,
                     shape: RoundedRectangleBorder(

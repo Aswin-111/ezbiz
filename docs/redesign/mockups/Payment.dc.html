@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payment</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0A8371;text-decoration:none}a:hover{color:#08705F}
+button,input{font-family:inherit;cursor:pointer}
+input:focus{outline:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F4F6F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #16201D; font-variant-numeric: tabular-nums">
+  <div style="padding: 52px 20px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="height: 44px; width: 240px; border-radius: 12px; background: #E2E8E5"></div>
+    <div style="height: 150px; border-radius: 22px; background: #FFFFFF"></div>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(16,28,25,0.5)"></div>
+
+  <div role="dialog" aria-label="Payment" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 20px 26px; border-radius: 28px 28px 0 0; background: #FFFFFF; box-shadow: 0 -12px 40px rgba(16,28,25,0.18); display: flex; flex-direction: column; gap: 16px">
+    <span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #E2E8E5"></span>
+    <div style="display: flex; align-items: flex-end; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #5E6B67">NEW BILL · AL AMEEN TRADERS</span>
+        <span style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px">Payment</span>
+      </div>
+      <span style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px">₹200.01</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+      <button style="height: 76px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E2E8E5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #3A4643; font-size: 13px; font-weight: 700">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3A4643" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2.5"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M6 9.5v0M18 14.5v0"></path></svg>Cash</button>
+      <button style="height: 76px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E2E8E5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #3A4643; font-size: 13px; font-weight: 700">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3A4643" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"></rect><rect x="14" y="4" width="6" height="6" rx="1"></rect><rect x="4" y="14" width="6" height="6" rx="1"></rect><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18v2M18 14h2"></path></svg>UPI</button>
+      <button aria-pressed="true" style="position: relative; height: 76px; border: 0; border-radius: 18px; background: linear-gradient(160deg, #0A8371, #08705F); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #FFFFFF; font-size: 13px; font-weight: 700; box-shadow: 0 10px 22px rgba(10,131,113,0.3)">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Credit
+        <span style="position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; border-radius: 9px; background: #FDB943; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#16201D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"></path></svg></span>
+      </button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <label for="amt" style="font-size: 12px; font-weight: 700; color: #0A8371">Amount received now</label>
+      <div style="height: 64px; border-radius: 18px; background: #FFFFFF; border: 2px solid #0B9A85; box-shadow: 0 0 0 4px rgba(11,174,152,0.12); display: flex; align-items: center; padding: 0 16px; gap: 6px">
+        <span style="font-size: 22px; font-weight: 700; color: #5E6B67">₹</span>
+        <input id="amt" value="50.00" style="width: 100%; border: 0; background: transparent; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; color: #16201D">
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button style="height: 34px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 12px; font-weight: 700">Full ₹200.01</button>
+        <button style="height: 34px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 12px; font-weight: 700">₹100</button>
+        <button style="height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #DDF5F0; color: #08705F; font-size: 12px; font-weight: 700">₹50</button>
+        <button style="height: 34px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 12px; font-weight: 700">Nothing</button>
+      </div>
+    </div>
+
+    <div style="padding: 14px 16px; border-radius: 18px; background: #F8FAF9; border: 1px solid #EAEFED; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; font-size: 13px; font-weight: 600; color: #3A4643">
+      <span>Old balance</span><span style="text-align: right">₹0.00</span>
+      <span>This bill</span><span style="text-align: right">+₹200.01</span>
+      <span>Received</span><span style="text-align: right; color: #0A8371">−₹50.00</span>
+      <span style="padding-top: 8px; border-top: 1px solid #E2E8E5; font-size: 14px; font-weight: 800; color: #16201D">New balance</span>
+      <span style="padding-top: 8px; border-top: 1px solid #E2E8E5; text-align: right; font-size: 16px; font-weight: 800; color: #9A5A00">₹150.01</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="position: relative; height: 64px; border-radius: 22px; background: linear-gradient(160deg, #0A8371, #08705F); display: flex; align-items: center; padding: 6px; box-shadow: 0 12px 26px rgba(8,112,95,0.3)">
+        <button aria-label="Swipe to save bill" style="width: 52px; height: 52px; border: 0; border-radius: 17px; background: linear-gradient(150deg, #FDB943, #E08D00); display: flex; align-items: center; justify-content: center; padding: 0; box-shadow: 0 6px 14px rgba(0,0,0,0.25); flex-shrink: 0">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16201D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+        </button>
+        <span style="flex-grow: 1; text-align: center; font-size: 16px; font-weight: 700; color: #FFFFFF">Swipe to save bill</span>
+        <span style="width: 40px; display: flex; justify-content: center; font-size: 16px; font-weight: 800; letter-spacing: -2px; color: rgba(253,185,67,0.75)">›››</span>
+      </div>
+      <span style="align-self: center; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #5E6B67">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5E6B67" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+        Bills can't be edited after saving</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

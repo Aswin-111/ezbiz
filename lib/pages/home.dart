@@ -1,11 +1,7 @@
 // lib/pages/user_data_page.dart
 import 'dart:convert';
 import 'package:ezbiz/Consts/consts.dart';
-import 'package:ezbiz/HomeWidgets/area_dropdown.dart';
-import 'package:ezbiz/HomeWidgets/user_header.dart';
 import 'package:ezbiz/HomeWidgets/customer_list.dart';
-import 'package:ezbiz/HomeWidgets/app_drawer.dart';
-import 'package:ezbiz/HomeWidgets/logout_dialog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -17,7 +13,16 @@ import 'package:ezbiz/billing/company.dart';
 import 'package:ezbiz/helper/responsive_page_size_mixin.dart';
 import 'package:ezbiz/widgets/list_loading.dart';
 import 'dart:async';
+import 'package:ezbiz/pages/app_shell.dart';
+import 'package:ezbiz/ui/ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
 class UserDataPage extends StatefulWidget {
+  const UserDataPage({super.key, this.pickMode});
+
+  /// Set by a Home tile: tapping a customer starts that flow directly.
+  final ValueNotifier<PickMode?>? pickMode;
+
   @override
   _UserDataPageState createState() => _UserDataPageState();
 }
@@ -56,6 +61,7 @@ class _UserDataPageState extends State<UserDataPage>
   // Billing mode: the company's modules decide which buttons Home shows.
   CompanyInfo _company = CompanyInfo.ordersOnly;
   bool _billMode = false;
+  final _noPick = ValueNotifier<PickMode?>(null);
 
   @override
   void initState() {
@@ -94,7 +100,6 @@ class _UserDataPageState extends State<UserDataPage>
 
     await _refreshAndFetchFirstPage();
   }
-
 
   //   Future<void> _fetchData() async {
   //   try {
@@ -165,9 +170,9 @@ class _UserDataPageState extends State<UserDataPage>
       if (!isAllSelected) {
         queryParams['area'] = (_selectedArea ?? "").trim();
       }
-  if (_searchName.trim().isNotEmpty) {
-      queryParams['name'] = _searchName.trim();
-    }
+      if (_searchName.trim().isNotEmpty) {
+        queryParams['name'] = _searchName.trim();
+      }
       final uri = Uri.parse(
         '$baseUrl/allcust',
       ).replace(queryParameters: queryParams);
@@ -242,9 +247,10 @@ class _UserDataPageState extends State<UserDataPage>
       if (kDebugMode) print("Error fetching page $page: $e");
       if (!stale()) {
         setState(() {
-          _loadError = e is TimeoutException
-              ? "Can't reach the server. Check your connection and try again."
-              : 'Could not load customers. Please try again.';
+          _loadError =
+              e is TimeoutException
+                  ? "Can't reach the server. Check your connection and try again."
+                  : 'Could not load customers. Please try again.';
         });
       }
     } finally {
@@ -252,81 +258,176 @@ class _UserDataPageState extends State<UserDataPage>
     }
   }
 
-
-  
- @override
+  @override
   void dispose() {
     detachResponsivePageSize();
     _searchDebounce?.cancel();
     super.dispose();
   }
 
-  Widget _modeButtons() {
-    Widget button(String label, bool bill, IconData icon) {
-      final selected = _billMode == bill;
-      return Expanded(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4.w),
-          child: ElevatedButton.icon(
-            key: Key(bill ? 'mode-bill' : 'mode-order'),
-            onPressed: () => setState(() => _billMode = bill),
-            icon: Icon(icon, size: 18),
-            label: Text(label),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: selected ? const Color(0xFF6C63FF) : Colors.white,
-              foregroundColor: selected ? Colors.white : const Color(0xFF6C63FF),
+  /// Area filter as a sheet (the chips row only shows what fits).
+  Future<void> _openFilter() async {
+    final picked = await showAppSheet<String>(
+      context,
+      builder:
+          (c) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Area', style: AppType.h2),
+              const SizedBox(height: 14),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final a in (_allAreas.isEmpty ? _areas : _allAreas))
+                        AppChip(
+                          label: a == 'All' ? 'All areas' : a,
+                          selected: (_selectedArea ?? 'All') == a,
+                          check: true,
+                          onTap: () => Navigator.pop(c, a),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+    );
+    if (picked != null && picked != _selectedArea) {
+      setState(() => _selectedArea = picked);
+      await _refreshAndFetchFirstPage();
+    }
+  }
+
+  String get _companyName {
+    final n = asText(_company.raw['comp_name'] ?? _company.raw['name']).trim();
+    return n.isEmpty ? (_compCode ?? '') : n;
+  }
+
+  Widget _pickBanner(PickMode mode) => Padding(
+    padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 12, AppSpace.gutter, 0),
+    child: Container(
+      key: const Key('pick-banner'),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: mode == PickMode.bill ? AppColors.amber50 : AppColors.teal50,
+        borderRadius: BorderRadius.circular(AppRadius.input),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            mode == PickMode.bill
+                ? PhosphorIconsRegular.receipt
+                : PhosphorIconsRegular.shoppingCartSimple,
+            size: 18,
+            color:
+                mode == PickMode.bill ? AppColors.amber700 : AppColors.teal700,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              mode == PickMode.bill
+                  ? 'Tap a customer to start a bill'
+                  : 'Tap a customer to start an order',
+              style: AppType.meta.copyWith(color: AppColors.ink900),
             ),
           ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            if (_company.hasOrders) button('New Order', false, Icons.shopping_cart_outlined),
-            button('New Bill', true, Icons.receipt_long_outlined),
-          ]),
-          Padding(
-            padding: EdgeInsets.only(top: 4.h, left: 4.w),
-            child: Text(
-              _billMode ? 'Tap a customer to start a bill' : 'Tap a customer to start an order',
-              style: TextStyle(fontSize: 12.sp, color: Colors.black54),
-            ),
+          IconButton(
+            tooltip: 'Cancel',
+            icon: const Icon(PhosphorIconsRegular.x, size: 18),
+            onPressed: () => widget.pickMode?.value = null,
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: ScreenUtilInit(
-        designSize: Size(375, 812),
-        child: Scaffold(
-          backgroundColor: Color(0xFFF8F9FE),
-          // drawer: AppDrawer(
-          //   onLogoutTap: () => showLogoutConfirmationDialog(context),
-          // ),
-          drawer: AppDrawer(
-            onLogoutTap: () => showLogoutConfirmationDialog(context),
-            onCustomerCreated: () async {
-              await _refreshAndFetchFirstPage(); // ✅ reload page 1
-            },
-            showBills: _company.hasBills,
-          ),
-
-          // UserHeader (search) and chrome are always in the tree so the
-          // keyboard cursor is never dropped when a refresh begins.
-          body: Column(
+    final areas = _allAreas.isEmpty ? _areas : _allAreas;
+    // While typing, the title and area chips step aside (still in the tree,
+    // so the search field keeps its focus) and the list gets the room.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return ScreenUtilInit(
+      designSize: Size(375, 812),
+      child: Scaffold(
+        backgroundColor: AppColors.ground,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header, search and chips are always in the tree so the keyboard
+              // cursor is never dropped when a refresh begins.
+              Offstage(
+                offstage: typing,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.gutter,
+                    12,
+                    AppSpace.gutter,
+                    0,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      UserHeader(
-                        searchText: _searchName,
-                        onSearchChanged: (value) {
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_companyName.isNotEmpty)
+                              Text(
+                                _companyName,
+                                style: AppType.meta.copyWith(fontSize: 13),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            Text('Customers', style: AppType.h1),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.teal100,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Text(
+                          '$_filteredResultsCount',
+                          key: const Key('customer-count'),
+                          semanticsLabel: '$_filteredResultsCount customers',
+                          style: AppType.num(
+                            AppType.meta.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.teal800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpace.gutter,
+                  typing ? 8 : 16,
+                  AppSpace.gutter,
+                  0,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: AppSearchField(
+                        fieldKey: const Key('customer-search'),
+                        hint: 'Search name, area or phone',
+                        onChanged: (value) {
                           setState(() => _searchName = value);
                           _searchDebounce?.cancel();
                           _searchDebounce = Timer(
@@ -334,116 +435,141 @@ class _UserDataPageState extends State<UserDataPage>
                             _refreshAndFetchFirstPage,
                           );
                         },
-                        onClearSearch: () {
+                        onClear: () {
                           _searchDebounce?.cancel();
                           setState(() => _searchName = '');
                           _refreshAndFetchFirstPage();
                         },
-                        onLogoutPressed:
-                            () => showLogoutConfirmationDialog(context),
                       ),
-                      // Billing mode only: choose what tapping a customer starts.
-                      // Orders-only companies see Home exactly as before.
-                      if (_company.hasBills) _modeButtons(),
-                      SizedBox(height: 16.h),
-                      AreaSearchDropdown(
-                        areas: _areas,
-                        selectedArea: _selectedArea ?? "All",
-                        onChanged: (area) async {
-                          setState(() => _selectedArea = area);
-                          await _refreshAndFetchFirstPage();
-                        },
-                      ),
-                      SizedBox(height: 10.h),
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 20.w,
-                          vertical: 20.h,
+                    ),
+                    const SizedBox(width: 10),
+                    SquareIconButton(
+                      icon: PhosphorIconsRegular.slidersHorizontal,
+                      tooltip: 'Filter by area',
+                      size: 52,
+                      background: AppColors.teal800,
+                      iconColor: AppColors.surface,
+                      bordered: false,
+                      onPressed: _openFilter,
+                    ),
+                  ],
+                ),
+              ),
+              Offstage(
+                offstage: typing,
+                child: SizedBox(
+                  height: 50,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.gutter,
+                      14,
+                      AppSpace.gutter,
+                      0,
+                    ),
+                    itemCount: areas.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder:
+                        (_, i) => AppChip(
+                          label: areas[i] == 'All' ? 'All areas' : areas[i],
+                          selected: (_selectedArea ?? 'All') == areas[i],
+                          height: 36,
+                          onTap: () async {
+                            setState(() => _selectedArea = areas[i]);
+                            await _refreshAndFetchFirstPage();
+                          },
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  ),
+                ),
+              ),
+              if (widget.pickMode != null)
+                ValueListenableBuilder<PickMode?>(
+                  valueListenable: widget.pickMode!,
+                  builder:
+                      (_, mode, __) =>
+                          mode == null
+                              ? const SizedBox.shrink()
+                              : _pickBanner(mode),
+                ),
+              SizedBox(height: typing ? 8 : 14),
+              // Only the list area reacts to loading state.
+              Expanded(
+                child:
+                    _isInitialLoading
+                        ? const ListLoading()
+                        : _loadError != null && _users.isEmpty
+                        ? Center(
+                          child: EmptyState(
+                            image: AppArt.offline,
+                            icon: PhosphorIconsRegular.cloudSlash,
+                            title: "Couldn't load customers",
+                            body: _loadError!,
+                            actionLabel: 'Try again',
+                            onAction: _refreshAndFetchFirstPage,
+                          ),
+                        )
+                        : Stack(
                           children: [
-                            Text(
-                              'All Customers',
-                              style: TextStyle(
-                                fontSize: 20.sp,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 14.w,
-                                vertical: 6.h,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEEEDFF),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                '$_filteredResultsCount Results',
-                                style: TextStyle(
-                                  fontSize: 13.sp,
-                                  color: const Color(0xFF6C63FF),
-                                  fontWeight: FontWeight.w600,
+                            RefreshIndicator(
+                              onRefresh: _refreshAndFetchFirstPage,
+                              child: NotificationListener<ScrollNotification>(
+                                onNotification: (notification) {
+                                  if (notification.metrics.pixels >=
+                                      notification.metrics.maxScrollExtent -
+                                          200) {
+                                    _fetchNextPage();
+                                  }
+                                  return false;
+                                },
+                                child: ValueListenableBuilder<PickMode?>(
+                                  valueListenable: widget.pickMode ?? _noPick,
+                                  builder:
+                                      (_, mode, __) => CustomerList(
+                                        users: _users,
+                                        searchName: '',
+                                        selectedArea: 'All',
+                                        billMode: _billMode,
+                                        company: _company,
+                                        pickMode: mode,
+                                        onPicked:
+                                            () => widget.pickMode?.value = null,
+                                      ),
                                 ),
                               ),
                             ),
+                            // No customers (none yet, or none match): IMG-11.
+                            if (_users.isEmpty && !_isPageLoading)
+                              Center(
+                                child: SingleChildScrollView(
+                                  child: EmptyState(
+                                    key: const Key('no-customers'),
+                                    image: AppArt.noCustomers,
+                                    icon: PhosphorIconsRegular.storefront,
+                                    title: _searchName.trim().isEmpty && (_selectedArea ?? 'All') == 'All' ? 'No customers yet' : 'No customers match',
+                                    body: _searchName.trim().isEmpty && (_selectedArea ?? 'All') == 'All'
+                                        ? 'Customers from your company will show here.'
+                                        : 'Try another name, area or phone.',
+                                    imageSize: 120,
+                                  ),
+                                ),
+                              ),
+                            if (_isPageLoading)
+                              Align(
+                                alignment: Alignment.bottomCenter,
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom:
+                                        16 +
+                                        MediaQuery.paddingOf(context).bottom,
+                                  ),
+                                  child: const PageLoadingIndicator(),
+                                ),
+                              ),
                           ],
                         ),
-                      ),
-                      // Only the list area reacts to loading state.
-                      Expanded(
-                        child: _isInitialLoading
-                            ? const ListLoading()
-                            : _loadError != null && _users.isEmpty
-                            ? Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(_loadError!, textAlign: TextAlign.center),
-                                    TextButton(
-                                      onPressed: _refreshAndFetchFirstPage,
-                                      child: const Text('Retry'),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : Stack(
-                                children: [
-                                  RefreshIndicator(
-                                    onRefresh: _refreshAndFetchFirstPage,
-                                    child: NotificationListener<ScrollNotification>(
-                                    onNotification: (notification) {
-                                      if (notification.metrics.pixels >=
-                                          notification
-                                                  .metrics.maxScrollExtent -
-                                              200) {
-                                        _fetchNextPage();
-                                      }
-                                      return false;
-                                    },
-                                    child: CustomerList(
-                                      users: _users,
-                                      searchName: '',
-                                      selectedArea: 'All',
-                                      billMode: _billMode,
-                                    ),
-                                  ),
-                                  ),
-                                  if (_isPageLoading)
-                                    const Align(
-                                      alignment: Alignment.bottomCenter,
-                                      child: Padding(
-                                        padding: EdgeInsets.only(bottom: 16),
-                                        child: PageLoadingIndicator(),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                      ),
-                    ],
-                  ),
+              ),
+            ],
+          ),
         ),
       ),
     );

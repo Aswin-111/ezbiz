@@ -16,15 +16,17 @@ import 'package:ezbiz/DetailWidgets/customer_info_card.dart';
 import 'package:ezbiz/DetailWidgets/shop_item.dart';
 import 'package:ezbiz/HomeWidgets/customer_list.dart';
 import 'package:ezbiz/pages/edit_order_page.dart';
+import 'package:ezbiz/pages/history_tab.dart' show HistoryListRow;
 import 'package:ezbiz/pages/home.dart';
 import 'package:ezbiz/pages/order_history.dart';
 import 'package:ezbiz/pages/userdetail.dart';
+import 'package:ezbiz/ui/format.dart' show formatRupees;
+import 'package:ezbiz/ui/shell.dart' show SkeletonList;
 import 'package:ezbiz/widgets/list_loading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/prod_data.dart';
@@ -288,7 +290,8 @@ void main() {
           reason: 'row for ${jsonEncode(c)} renders as a ${blankRowHeight(tester).round()} px blank block: '
               '${firstErrors(errors)}');
       expect(errors, isEmpty, reason: firstErrors(errors));
-      expect(find.text(mustShow), findsWidgets);
+      // The redesign shows "area · phone" on one line (missing parts hidden).
+      expect(find.textContaining(mustShow), findsWidgets);
     }
 
     testWidgets('customers: row with empty cust_name "" renders', (tester) async {
@@ -312,8 +315,8 @@ void main() {
       final all = prodCustomers(nCust);
       final server = FakeHttp(allcustHandler(all));
       await captureErrors(() => server.run(() => openHome(tester)));
-      expect(find.text('$nCust Results'), findsOneWidget,
-          reason: 'badge shows "${tester.widgetList<Text>(find.textContaining('Results')).map((t) => t.data).join()}"');
+      final badge = tester.widget<Text>(find.byKey(const Key('customer-count')));
+      expect(badge.data, '$nCust', reason: 'badge shows "${badge.data}"');
     });
 
     testWidgets('customers: search pages through every match with no duplicates', (tester) async {
@@ -466,11 +469,12 @@ void main() {
       expect(seen.toSet().length, seen.length, reason: 'duplicate orders');
       expect(seen, [for (final o in all) o['ord_no']], reason: 'reached ${seen.length} of $nOrders');
       final billable = all.where((o) => o['status_flag'] != 'C').toList();
-      expect(find.text('${billable.length} Orders'), findsOneWidget);
+      expect(find.text('${billable.length} orders'), findsOneWidget);
       final t = billable.fold<int>(0, (s, o) => s + ((o['trx_total'] as num) * 100).round());
       final net = billable.fold<int>(0, (s, o) => s + ((o['trx_netamount'] as num) * 100).round());
-      expect(find.text('₹${NumberFormat('#,##0.##').format(t / 100)}'), findsOneWidget, reason: 'Total Amount');
-      expect(find.text('₹${NumberFormat('#,##0.##').format(net / 100)}'), findsOneWidget, reason: 'Net Amount');
+      // Summary card amounts (AmountText: Indian grouping, two decimals).
+      expect(find.text(formatRupees(t / 100)), findsOneWidget, reason: 'Total Amount');
+      expect(find.text(formatRupees(net / 100)), findsOneWidget, reason: 'Net Amount');
       expect(errors, isEmpty, reason: firstErrors(errors));
     });
 
@@ -545,7 +549,7 @@ void main() {
         await tester.pump(const Duration(seconds: 31));
         await tester.pump();
       });
-      expect(find.byType(ListLoading), findsNothing,
+      expect(find.byType(SkeletonList), findsNothing,
           reason: 'still loading after 31 s: raw http.get has no timeout');
       await tester.pumpWidget(const SizedBox());
     });
@@ -567,9 +571,12 @@ void main() {
       final server = FakeHttp(ordersHandler([o]));
       await server.run(() => openOrders(tester));
       expect(find.text('Order #${o['ord_no']}'), findsOneWidget);
-      // The order row shows "—" for both amounts (the subtotal card's ₹0 is a
-      // real sum of no amounts, so only the row is checked).
-      expect(find.text('—'), findsNWidgets(2), reason: 'missing amount displayed as a real ₹0');
+      // The order row shows one amount (net) and it reads "—", with no ₹
+      // figure anywhere in the row (the subtotal card's ₹0 is a real sum of
+      // no amounts, so only the row is checked).
+      final row = find.ancestor(of: find.text('Order #${o['ord_no']}'), matching: find.byType(HistoryListRow));
+      expect(find.descendant(of: row, matching: find.text('—')), findsOneWidget, reason: 'missing amount displayed as a real ₹0');
+      expect(find.descendant(of: row, matching: find.textContaining('₹')), findsNothing, reason: 'missing amount displayed as a real ₹0');
     });
   });
 
@@ -599,9 +606,9 @@ void main() {
       )));
       await tester.pumpAndSettle();
       expect(find.byType(ShopItemCard), findsWidgets);
-      expect(find.text('Stock: 12.5'), findsOneWidget,
-          reason: 'shown: ${tester.widgetList<Text>(find.textContaining('Stock: ')).take(2).map((t) => t.data)}');
-      expect(find.text('Stock: -2.25'), findsOneWidget);
+      expect(find.text('12.5 in stock'), findsOneWidget,
+          reason: 'shown: ${tester.widgetList<Text>(find.descendant(of: find.byKey(const Key('item-stock')), matching: find.byType(Text))).take(2).map((t) => t.data)}');
+      expect(find.text('Stock −2.25'), findsOneWidget);
     });
 
     testWidgets('edit-order: existing line dialog shows catalogue stock, not the ordered qty', (tester) async {
@@ -626,7 +633,7 @@ void main() {
         api: mockApi(catalogue(cat)),
       )));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.edit_outlined).first);
+      await tester.tap(find.byKey(const Key('cart-edit')).first);
       await tester.pumpAndSettle();
       final stock = tester.widget<TextField>(find.widgetWithText(TextField, 'Stock')).controller!.text;
       expect(stock, anyOf('120', '—', ''), reason: 'Stock field shows "$stock" (the ordered qty)');

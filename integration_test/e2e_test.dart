@@ -34,9 +34,11 @@ import 'package:ezbiz/billing/bill_document.dart';
 import 'package:ezbiz/billing/bill_pdf.dart';
 import 'package:ezbiz/billing/company.dart';
 import 'package:ezbiz/billing/device_settings.dart';
+import 'package:ezbiz/billing/payment_sheet.dart';
 import 'package:ezbiz/helper/cart_formulas.dart';
 import 'package:ezbiz/helper/money.dart';
 import 'package:ezbiz/main.dart' as app;
+import 'package:ezbiz/pages/app_shell.dart';
 import 'package:ezbiz/pages/bill_view_page.dart';
 import 'package:ezbiz/pages/home.dart';
 import 'package:ezbiz/pages/order_pdf.dart';
@@ -85,6 +87,12 @@ Future<void> shot(WidgetTester t, String name) async {
 }
 
 Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+
+/// Screens shot once per phase (redesign review), not on every visit.
+final _shotOnce = <String>{};
+Future<void> shotOnce(WidgetTester t, String name) async {
+  if (_shotOnce.add(name)) await shot(t, name);
+}
 
 /// Pumps real time until [f] finds something (the app talks to a real server).
 Future<void> waitFor(WidgetTester t, Finder f, {int seconds = 30, String? what}) async {
@@ -181,18 +189,38 @@ Future<Map<String, dynamic>> apiGet(String path, [Map<String, String>? query]) a
 double d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? double.nan;
 int p(Object? v) => toPaise(d(v));
 
-/// Back to Home with a clean stack (after a flow, or after a failure).
+/// Back to the customer list (the Customers tab of the app shell) with a
+/// clean stack (after a flow, or after a failure).
 Future<void> goHome(WidgetTester t) async {
   clearSnackBars(t);
-  navigatorKey.currentState!.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => UserDataPage()), (_) => false);
-  await waitFor(t, find.byType(UserDataPage), what: 'Home');
+  navigatorKey.currentState!.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const AppShell(initialTab: ShellTab.customers)), (_) => false);
+  await waitFor(t, find.byType(UserDataPage), what: 'Customers');
   await settle(t, 800);
 }
 
-Future<void> openDrawerItem(WidgetTester t, String title) async {
-  t.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
-  await settle(t);
-  await tap(t, find.text(title));
+/// History tab (bottom nav), then Orders or Bills.
+Future<void> openHistory(WidgetTester t, {required bool bills}) async {
+  await tap(t, find.byKey(const Key('nav-history')));
+  final seg = find.byKey(Key(bills ? 'history-bills' : 'history-orders'));
+  if (seg.evaluate().isNotEmpty) await tap(t, seg);
+  await settle(t, 1200);
+  await shotOnce(t, bills ? 'history_bills' : 'history_orders');
+  if (_shotOnce.add('date_sheet')) {
+    await tap(t, find.byKey(const Key('history-date')));
+    if (find.byKey(const Key('date-sheet')).evaluate().isNotEmpty) {
+      await shot(t, 'date_sheet');
+      navigatorKey.currentState!.pop(); // close without choosing
+      await settle(t, 600);
+    }
+  }
+}
+
+/// Home's settings gear → Printer and bill logo.
+Future<void> openPrinterSettings(WidgetTester t) async {
+  await tap(t, find.byKey(const Key('nav-home')));
+  await tap(t, find.byKey(const Key('home-settings')));
+  await shotOnce(t, 'settings');
+  await tap(t, find.byKey(const Key('settings-printer')));
 }
 
 /// Runs one flow; a failure is recorded with a screenshot and the next flow
@@ -218,10 +246,11 @@ Future<String?> startAndLogin(WidgetTester t) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.remove('auth_token');
   app.main();
-  final login = find.widgetWithText(ElevatedButton, 'Login');
-  final welcome = find.text('Start Ordering');
-  await waitFor(t, find.byWidgetPredicate((w) => w is ElevatedButton || w is Scaffold), what: 'first screen');
-  await settle(t, 1500);
+  const loginKey = Key('login-submit'), homeKey = Key('home-dashboard'), refusedKey = Key('device-approval');
+  final login = find.byKey(loginKey);
+  // The splash decides: sign-in screen, or Home when a session is kept.
+  await waitFor(t, find.byWidgetPredicate((w) => w.key == loginKey || w.key == homeKey), what: 'first screen after the splash');
+  await settle(t, 800);
   if (login.evaluate().isNotEmpty) {
     final fields = find.byType(TextField);
     await t.enterText(fields.at(0), user);
@@ -232,21 +261,21 @@ Future<String?> startAndLogin(WidgetTester t) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await settle(t, 300);
     await tap(t, login);
-    final refused = find.text('Your device ID');
-    await waitFor(t, find.byWidgetPredicate((w) => w is Text && (w.data == 'Your device ID' || w.data == 'Start Ordering')).hitTestable(), what: 'login result');
+    await waitFor(t, find.byWidgetPredicate((w) => w.key == refusedKey || w.key == homeKey).hitTestable(), what: 'login result');
     await settle(t, 600);
-    if (find.descendant(of: find.byType(AlertDialog), matching: refused).evaluate().isNotEmpty) {
-      final id = t.widget<SelectableText>(find.descendant(of: find.byType(AlertDialog), matching: find.byType(SelectableText))).data!;
+    if (find.byKey(refusedKey).evaluate().isNotEmpty) {
+      final id = t.widget<SelectableText>(find.descendant(of: find.byKey(refusedKey), matching: find.byKey(const Key('device-id')))).data!;
       await shot(t, 'device_not_approved');
       return id;
     }
   }
-  if (welcome.evaluate().isNotEmpty) {
-    await shot(t, 'welcome');
-    await tap(t, welcome, ms: 800);
-  }
-  await waitFor(t, find.byType(UserDataPage), what: 'Home');
+  await waitFor(t, find.byKey(homeKey), what: 'Home dashboard');
   await settle(t, 1500);
+  await shot(t, 'home');
+  await tap(t, find.byKey(const Key('nav-insights')));
+  await shot(t, 'insights');
+  await goHome(t);
+  await shot(t, 'customers');
   return null;
 }
 
@@ -259,16 +288,26 @@ Future<Map<String, dynamic>> findCustomer(String namePattern) async {
 }
 
 Future<void> openCustomer(WidgetTester t, Map<String, dynamic> cust, {required bool bill}) async {
-  final mode = find.byKey(Key(bill ? 'mode-bill' : 'mode-order'));
-  if (mode.evaluate().isNotEmpty) await tap(t, mode);
   final search = find.descendant(of: find.byType(UserDataPage), matching: find.byType(TextField)).first;
   await t.enterText(search, '${cust['cust_name']}');
   await settle(t, 1500);
   // A Text, not the search field that holds the same text.
   final name = find.byWidgetPredicate((w) => w is Text && w.data == '${cust['cust_name']}');
   await waitFor(t, name, what: 'customer ${cust['cust_code']} in the list');
-  await tap(t, name, ms: 1200);
+  // The card opens with New order / New bill (only the company's modules).
+  await tap(t, name, ms: 600);
+  final start = find.byKey(Key(bill ? 'cust-new-bill' : 'cust-new-order'));
+  await waitFor(t, start, what: bill ? 'New bill on the customer card' : 'New order on the customer card');
+  await shotOnce(t, 'customer_card_open');
+  await tap(t, start, ms: 1200);
   await waitFor(t, find.byType(UserDetailsPage), what: 'cart page');
+  if (find.byType(CartItemCard).evaluate().isEmpty && _shotOnce.add('empty_cart')) {
+    final cartChip = find.byKey(const Key('chip-cart'));
+    if (cartChip.evaluate().isNotEmpty) {
+      await tap(t, cartChip);
+      await shot(t, 'empty_cart');
+    }
+  }
   await settle(t, 800);
 }
 
@@ -282,6 +321,12 @@ Future<void> showCatalogue(WidgetTester t) async {
 Future<void> searchItem(WidgetTester t, Map<String, dynamic> item) async {
   await showCatalogue(t);
   final field = find.descendant(of: find.byType(ItemSearchBar), matching: find.byType(TextField));
+  if (_shotOnce.add('no_results')) {
+    // Once per phase: the "no results" state (screenshot only).
+    await t.enterText(field, 'zzzz no such item 0000');
+    await settle(t, 1500);
+    if (find.text('No items found').evaluate().isNotEmpty) await shot(t, 'no_results');
+  }
   await t.enterText(field, '${item['item_name']}');
   await settle(t, 1500);
   await waitFor(t, shopCard('${item['item_code']}'), what: 'item ${item['item_code']}');
@@ -289,8 +334,9 @@ Future<void> searchItem(WidgetTester t, Map<String, dynamic> item) async {
 
 Future<void> addItem(WidgetTester t, Map<String, dynamic> item, {required String qty, String? disc}) async {
   await searchItem(t, item);
-  await tap(t, find.descendant(of: shopCard('${item['item_code']}'), matching: find.byIcon(Icons.add)));
+  await tap(t, find.descendant(of: shopCard('${item['item_code']}'), matching: find.byKey(const Key('add-item'))));
   await waitFor(t, dialogField('Quantity'), what: 'item dialog');
+  await shotOnce(t, 'item_sheet');
   if (disc != null) await typeField(t, 'Discount', disc);
   await typeField(t, 'Quantity', qty);
   await tapAdd(t);
@@ -299,14 +345,14 @@ Future<void> addItem(WidgetTester t, Map<String, dynamic> item, {required String
 
 /// The item dialog's Add, then wait until the dialog has really closed.
 Future<void> tapAdd(WidgetTester t) async {
-  await tap(t, find.widgetWithText(ElevatedButton, 'Add'));
+  await tap(t, find.byKey(const Key('item-save')));
   await waitGone(t, dialogField('Quantity'));
   clearSnackBars(t);
   await settle(t, 200);
 }
 
 Future<void> setQtyInCart(WidgetTester t, String code, String qty) async {
-  await tap(t, find.descendant(of: cartCard(code), matching: find.byIcon(Icons.edit_outlined)));
+  await tap(t, find.descendant(of: cartCard(code), matching: find.byKey(const Key('cart-edit'))));
   await waitFor(t, dialogField('Quantity'), what: 'item dialog (reopen)');
   await typeField(t, 'Quantity', qty);
   await tapAdd(t);
@@ -451,7 +497,25 @@ Future<void> flowCart(WidgetTester t) async {
   final screenTotal = checkoutTotal(t)!;
   final before = await apiGet('/order-reports', {'page': '1', 'limit': '5'});
   final maxBefore = (before['data'] as List).map((o) => (o as Map)['ord_no'] as num).fold<num>(0, (a, b) => b > a ? b : a);
-  await tap(t, find.text('Generate Bill'), ms: 1500);
+  // After saving the app goes straight to the PDF (as before the redesign)
+  // and a short floating snackbar names the new order. A plain tap, then
+  // poll: the helper's settle would pump through the 0.9 s snackbar.
+  final place = find.text('Place order');
+  await t.ensureVisible(place.first);
+  await t.pump();
+  await t.tap(place.first, warnIfMissed: false);
+  final placedSnack = find.byWidgetPredicate((w) => w is Text && RegExp(r'^Order #\d+ placed$').hasMatch(w.data ?? ''));
+  String? snackText;
+  try {
+    await waitFor(t, placedSnack, seconds: 30, what: '"Order #N placed" snackbar');
+    snackText = t.widget<Text>(placedSnack.first).data;
+    await shotOnce(t, 'order_placed_snackbar');
+  } on TestFailure {
+    snackText = null;
+  }
+  final snackNo = int.tryParse(RegExp(r'#(\d+)').firstMatch(snackText ?? '')?.group(1) ?? '');
+  check(f, '"Order #N placed" snackbar names a new order', snackNo != null && snackNo > maxBefore, 'snackbar "$snackText", previous max $maxBefore');
+  await settle(t, 1500);
   await waitFor(t, find.byType(PdfPreviewScreen), seconds: 60, what: 'order PDF screen');
   await settle(t, 2000);
   await shot(t, 'order_pdf');
@@ -478,18 +542,19 @@ Future<void> flowEdit(WidgetTester t) async {
 
   Future<void> openEdit() async {
     await goHome(t);
-    await openDrawerItem(t, 'Order History');
+    await openHistory(t, bills: false);
     final tile = find.text('Order #$orderNo');
     await waitFor(t, tile, what: 'order $orderNo in history');
     await tap(t, tile, ms: 1500);
     await waitFor(t, find.byKey(const Key('order-edit')), what: 'order detail');
     await settle(t, 800);
+    await shotOnce(t, 'order_detail');
     await tap(t, find.byKey(const Key('order-edit')), ms: 1200);
     await waitFor(t, cartCard(code), what: 'edit page line');
   }
 
   Future<void> save() async {
-    await tap(t, find.descendant(of: find.byType(CheckoutBar), matching: find.byType(ElevatedButton)));
+    await tap(t, find.byKey(const Key('checkout-action')));
     await waitFor(t, find.text('Save changes?'), what: 'save confirmation');
     await tap(t, find.widgetWithText(ElevatedButton, 'Save'));
     // Saved: the confirmation is gone and the edit page has closed.
@@ -511,7 +576,7 @@ Future<void> flowEdit(WidgetTester t) async {
       'before $origTotals / after $sameTotals');
 
   await openEdit();
-  await tap(t, find.descendant(of: cartCard(code), matching: find.byIcon(Icons.edit_outlined)));
+  await tap(t, find.descendant(of: cartCard(code), matching: find.byKey(const Key('cart-edit'))));
   await waitFor(t, dialogField('Quantity'));
   final discShown = d(fieldText(t, 'Discount'));
   check(f, 're-opened line keeps its discount (15)', discShown == 15, fieldText(t, 'Discount'));
@@ -563,7 +628,7 @@ Future<void> flowPrinterSetup(WidgetTester t) async {
   // The logo through the app's own settings code (no gallery picker).
   await DeviceBillSettings().saveLogo(await makeLogo());
   await goHome(t);
-  await openDrawerItem(t, 'Settings');
+  await openPrinterSettings(t);
   await waitFor(t, find.byKey(const Key('logo-preview')), what: 'logo preview on Settings');
   await selectSegment(t, 'connection', 'Wi-Fi / LAN');
   await reveal(t, find.byKey(const Key('printer-host')));
@@ -604,18 +669,19 @@ Future<Map<String, dynamic>> makeBill(WidgetTester t, String gst, {required Stri
   await goHome(t);
   final balBefore = await findCustomer('${cashCust['cust_name']}');
   await openCustomer(t, cashCust, bill: true);
-  check(f, 'bill cart title says New Bill', find.textContaining('New Bill').evaluate().isNotEmpty);
+  check(f, 'bill cart title says New Bill', find.textContaining('NEW BILL').evaluate().isNotEmpty);
   await addItem(t, item, qty: '2');
   final rate = cartInitialRate(item, '${cashCust['cust_type'] ?? 'R'}');
   final expected = computeLine(qty: 2, rate: rate, tax: d(item['item_tax'])).totalPaise;
   final screenTotal = checkoutTotal(t);
   check(f, '$mode: cart total = money.dart', screenTotal != null && toPaise(screenTotal) == expected, 'screen $screenTotal, expected ${paiseToFixed(expected)}');
-  await tap(t, find.text('Save Bill').last);
+  await tap(t, find.text('Continue to payment').last);
   final warn = find.text(kBillConfirmText);
   check(f, '"can\'t edit" warning shown before saving', warn.evaluate().isNotEmpty);
   await shot(t, 'bill_${gst}_${mode}_warning');
-  await tap(t, find.widgetWithText(ElevatedButton, 'Save').last, ms: 800);
+  // The warning sits next to the swipe on the payment sheet (no dialog).
   await waitFor(t, find.byKey(const Key('pay-confirm')), what: 'payment sheet');
+  check(f, 'the cannot-edit warning is shown next to the swipe', find.descendant(of: find.byType(PaymentSheet), matching: find.text(kBillConfirmText)).evaluate().isNotEmpty);
   if (mode != 'Cash') await tap(t, find.text(mode));
   if (received != null) {
     await t.enterText(find.byKey(const Key('amount-received')), received);
@@ -624,7 +690,9 @@ Future<Map<String, dynamic>> makeBill(WidgetTester t, String gst, {required Stri
   String keyText(String k) => t.widget<Text>(find.byKey(Key(k))).data ?? '';
   final shownNew = keyText('pay-new');
   await shot(t, 'bill_${gst}_${mode}_payment');
-  await tap(t, find.byKey(const Key('pay-confirm')), ms: 1500);
+  // Swipe to save bill: drag the thumb to the end of the track.
+  await t.drag(find.byKey(const Key('pay-confirm')), const Offset(1200, 0));
+  await settle(t, 1500);
   await waitFor(t, find.byType(BillViewPage), seconds: 60, what: 'bill view');
   await settle(t, 1500);
   await shot(t, 'bill_${gst}_${mode}_saved');
@@ -667,7 +735,12 @@ Future<void> savePdf(Map<String, dynamic> b, String name) async {
 Future<void> printOpenBill(WidgetTester t, String gst, String billNo, String f) async {
   await tap(t, find.byKey(const Key('bill-print')));
   await waitFor(t, find.byKey(const Key('copies-print')), what: 'copies dialog');
-  await tap(t, find.byKey(const Key('copies-print')), ms: 300);
+  await t.tap(find.byKey(const Key('copies-print')), warnIfMissed: false);
+  for (var i = 0; i < 10 && find.byKey(const Key('printing-overlay')).evaluate().isEmpty; i++) {
+    await t.pump(const Duration(milliseconds: 50));
+  }
+  if (find.byKey(const Key('printing-overlay')).evaluate().isNotEmpty) await shotOnce(t, 'printing');
+  await settle(t, 300);
   await waitFor(t, find.byWidgetPredicate((w) => w is Text && ((w.data ?? '').startsWith('Printed') || (w.data ?? '').contains('saved; you can print'))), seconds: 90, what: 'print result');
   final ok = find.textContaining('Printed').evaluate().isNotEmpty;
   check(f, 'bill $billNo printed', ok);
@@ -688,7 +761,7 @@ Future<void> flowBills(WidgetTester t, String gst) async {
 
   // History → open → reprint.
   await goHome(t);
-  await openDrawerItem(t, 'Bills');
+  await openHistory(t, bills: true);
   final tile = find.text('${cash['bill_no']}');
   await waitFor(t, tile, what: 'bill ${cash['bill_no']} in history');
   await shot(t, 'bill_${gst}_history');

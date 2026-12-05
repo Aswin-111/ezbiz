@@ -16,10 +16,10 @@ class CustTypeBox extends StatelessWidget {
     String? label;
 
     if (custType == 'W') {
-      boxColor = Color(0xFFFF6B9D);
+      boxColor = Color(0xFFA8352F);
       label = 'W';
     } else if (custType == 'R') {
-      boxColor = Color(0xFFFFC947);
+      boxColor = Color(0xFFFCA309);
       label = 'R';
     } else {
       return SizedBox.shrink();

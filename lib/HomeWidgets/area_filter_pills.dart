@@ -32,7 +32,7 @@ class AreaFilterPills extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: isSelected
                   ? LinearGradient(
-                      colors: [Color(0xFF6C63FF), Color(0xFF8B83FF)],
+                      colors: [Color(0xFF0A8371), Color(0xFF0B9A85)],
                     )
                   : null,
               color: isSelected ? null : Colors.white,
@@ -44,7 +44,7 @@ class AreaFilterPills extends StatelessWidget {
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: Color(0xFF6C63FF).withOpacity(0.3),
+                        color: Color(0xFF0A8371).withOpacity(0.3),
                         blurRadius: 10,
                         offset: Offset(0, 4),
                       ),

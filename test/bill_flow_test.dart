@@ -59,9 +59,9 @@ Future<void> openBillCart(WidgetTester t, BillServer s, {Map<String, dynamic>? u
     billMode: true,
   )));
   await t.pumpAndSettle();
-  await t.tap(find.descendant(of: find.byType(ShopItemCard), matching: find.byIcon(Icons.add)));
+  await t.tap(find.descendant(of: find.byType(ShopItemCard), matching: find.byKey(const Key('add-item'))));
   await t.pumpAndSettle();
-  await t.tap(find.text('Add'));
+  await t.tap(find.byKey(const Key('item-save')));
   await t.pumpAndSettle();
   // The "Item added to cart!" SnackBar covers the bottom bar until it times out.
   t.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
@@ -69,9 +69,7 @@ Future<void> openBillCart(WidgetTester t, BillServer s, {Map<String, dynamic>? u
 }
 
 Future<void> confirmAndPay(WidgetTester t, {PayMode? mode, String? amount}) async {
-  await t.tap(find.text('Save Bill').last);
-  await t.pumpAndSettle();
-  await t.tap(find.text('Save'));
+  await t.tap(find.text('Continue to payment').last);
   await t.pumpAndSettle();
   if (mode != null) {
     await t.tap(find.text(mode.label));
@@ -81,10 +79,15 @@ Future<void> confirmAndPay(WidgetTester t, {PayMode? mode, String? amount}) asyn
     await t.enterText(find.byKey(const Key('amount-received')), amount);
     await t.pump();
   }
-  await t.tap(find.byKey(const Key('pay-confirm')));
+  await swipeToSave(t);
   // Pump briefly: error SnackBars disappear after 1.2 s.
   await t.pump();
   await t.pump(const Duration(milliseconds: 300));
+}
+
+/// "Swipe to save bill": drag the thumb all the way (replaces tapping Save).
+Future<void> swipeToSave(WidgetTester t) async {
+  await t.drag(find.byKey(const Key('pay-confirm')), const Offset(1000, 0));
 }
 
 String keyText(WidgetTester t, String key) => (t.widget<Text>(find.byKey(Key(key)))).data!;
@@ -104,7 +107,16 @@ void main() {
     Future<void> home(WidgetTester t, Object? company) async {
       await CompanyInfo.saveFromLogin(company);
       tall(t);
-      final client = MockClient((r) async => http.Response(jsonEncode({'users': [], 'areas': [], 'total': 0}), 200));
+      // One customer: the redesign shows New order / New bill on the tapped card.
+      final client = MockClient((r) async => http.Response(
+          jsonEncode({
+            'users': [
+              {'cust_code': 'C1', 'cust_name': 'APOLLO MEDICALS', 'cust_type': 'R', 'display_balance': 0}
+            ],
+            'areas': [],
+            'total': 1
+          }),
+          200));
       await http.runWithClient(() async {
         // The test font is far wider than real glyphs; scaled so the existing
         // header row fits (same workaround as prod_lists_extra_test.dart).
@@ -120,28 +132,41 @@ void main() {
       }, () => client);
     }
 
-    testWidgets('O only (and no company at all): Home unchanged, no bill buttons', (t) async {
+    // Module gating moved from Home's mode buttons to the customer card: a
+    // tapped card offers only the flows the company has.
+    Future<void> openCard(WidgetTester t) async {
+      await t.tap(find.text('APOLLO MEDICALS'));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('O only (and no company at all): order only, no bill button', (t) async {
       for (final c in [null, {'modules': ['O']}]) {
+        await t.pumpWidget(const SizedBox()); // a fresh page each round
         await home(t, c);
-        expect(find.byKey(const Key('mode-bill')), findsNothing);
-        expect(find.byKey(const Key('mode-order')), findsNothing);
+        await openCard(t);
+        expect(find.byKey(const Key('cust-new-bill')), findsNothing);
+        expect(find.byKey(const Key('cust-new-order')), findsOneWidget);
       }
     });
 
-    testWidgets('B only: "New Bill" only', (t) async {
+    testWidgets('B only: "New bill" only', (t) async {
       await home(t, {'modules': ['B'], 'gst_type': 'N'});
-      expect(find.text('New Bill'), findsOneWidget);
-      expect(find.text('New Order'), findsNothing);
+      await openCard(t);
+      expect(find.byKey(const Key('cust-new-bill')), findsOneWidget);
+      expect(find.text('New bill'), findsOneWidget);
+      expect(find.byKey(const Key('cust-new-order')), findsNothing);
+      expect(find.text('New order'), findsNothing);
     });
 
-    testWidgets('O + B: both buttons; New Order selected by default', (t) async {
+    testWidgets('O + B: both buttons on the card; tapping again closes it', (t) async {
       await home(t, {'modules': ['O', 'B'], 'gst_type': 'R'});
-      expect(find.text('New Order'), findsOneWidget);
-      expect(find.text('New Bill'), findsOneWidget);
-      expect(find.text('Tap a customer to start an order'), findsOneWidget);
-      await t.tap(find.text('New Bill'));
-      await t.pump();
-      expect(find.text('Tap a customer to start a bill'), findsOneWidget);
+      expect(find.byKey(const Key('cust-new-order')), findsNothing, reason: 'card starts closed');
+      await openCard(t);
+      expect(find.text('New order'), findsOneWidget);
+      expect(find.text('New bill'), findsOneWidget);
+      await openCard(t);
+      expect(find.byKey(const Key('cust-new-order')), findsNothing);
+      expect(find.byKey(const Key('cust-new-bill')), findsNothing);
     });
   });
 
@@ -161,15 +186,13 @@ void main() {
     testWidgets('title and button say Bill; confirmation shown; payment defaults; part payment; request; cart cleared; result screen', (t) async {
       final s = BillServer();
       await openBillCart(t, s);
-      expect(find.textContaining('New Bill'), findsOneWidget);
-      expect(find.text('Save Bill'), findsOneWidget);
-      expect(find.text('Generate Bill'), findsNothing);
+      expect(find.textContaining('NEW BILL'), findsOneWidget);
+      expect(find.text('Continue to payment'), findsOneWidget);
+      expect(find.text('Place order'), findsNothing);
 
-      await t.tap(find.text('Save Bill'));
+      await t.tap(find.text('Continue to payment'));
       await t.pumpAndSettle();
       expect(find.text(kBillConfirmText), findsOneWidget);
-      await t.tap(find.text('Save'));
-      await t.pumpAndSettle();
 
       // Cash: full total; balances from display_balance (500).
       expect(keyText(t, 'pay-old'), '₹500.00');
@@ -185,7 +208,7 @@ void main() {
       await t.enterText(find.byKey(const Key('amount-received')), '18.50');
       await t.pump();
       expect(keyText(t, 'pay-new'), '₹599.50'); // 500 + 118 − 18.50
-      await t.tap(find.byKey(const Key('pay-confirm')));
+      await swipeToSave(t);
       await t.pumpAndSettle();
 
       expect(s.bills, hasLength(1));
@@ -198,17 +221,15 @@ void main() {
       expect(find.byKey(const Key('bill-print')), findsOneWidget); // Stage 3: Print is live (printing_test.dart)
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
-      expect(find.text('Save Bill'), findsNothing, reason: 'cart cleared after success');
+      expect(find.text('Continue to payment'), findsNothing, reason: 'cart cleared after success');
     });
 
     testWidgets('double tap → one request', (t) async {
       final s = BillServer()..hold = Completer<void>();
       await openBillCart(t, s);
-      await t.tap(find.text('Save Bill'));
+      await t.tap(find.text('Continue to payment'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Save'));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const Key('pay-confirm')));
+      await swipeToSave(t);
       await t.pump();
       // While the first save is in flight the button is disabled and a second press does nothing.
       final bar = t.widget<CheckoutBar>(find.byType(CheckoutBar));
@@ -224,7 +245,7 @@ void main() {
       await confirmAndPay(t);
       await t.pumpAndSettle();
       expect(find.text('Retry'), findsOneWidget);
-      expect(find.text('Save Bill'), findsOneWidget, reason: 'cart kept');
+      expect(find.text('Continue to payment'), findsOneWidget, reason: 'cart kept');
       await t.tap(find.text('Retry'));
       await t.pumpAndSettle();
       expect(find.text(kBillConfirmText), findsNothing);
@@ -247,10 +268,10 @@ void main() {
         await confirmAndPay(t);
         expect(find.text(msg), findsOneWidget);
         expect(find.byType(BillViewPage), findsNothing);
-        expect(find.text('Save Bill'), findsOneWidget);
+        expect(find.text('Continue to payment'), findsOneWidget);
         t.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
         await t.pumpAndSettle();
-        await t.tap(find.text('Save Bill'));
+        await t.tap(find.text('Continue to payment'));
         await t.pumpAndSettle();
         expect(find.text(kBillConfirmText), findsOneWidget);
       });
@@ -259,9 +280,7 @@ void main() {
     testWidgets('production-shaped customer (numeric phone, string balance, no display_balance) never breaks the bill screen', (t) async {
       final s = BillServer();
       await openBillCart(t, s, user: wire({'cust_code': 1001, 'cust_name': 'X', 'cust_phone': 9800000000, 'old_bal': '250.5'}) as Map<String, dynamic>);
-      await t.tap(find.text('Save Bill'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Save'));
+      await t.tap(find.text('Continue to payment'));
       await t.pumpAndSettle();
       expect(keyText(t, 'pay-old'), '₹250.50'); // falls back to old_bal
       expect(t.takeException(), isNull);

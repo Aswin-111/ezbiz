@@ -36,7 +36,7 @@ class AppDrawer extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF6C63FF), Color(0xFF8B83FF)],
+                colors: [Color(0xFF0A8371), Color(0xFF0B9A85)],
               ),
             ),
             child: SafeArea(
@@ -62,7 +62,7 @@ class AppDrawer extends StatelessWidget {
                       child: Icon(
                         Icons.business_center_rounded,
                         size: 40.sp,
-                        color: Color(0xFF6C63FF),
+                        color: Color(0xFF0A8371),
                       ),
                     ),
                     SizedBox(height: 20.h),
@@ -250,12 +250,12 @@ class AppDrawer extends StatelessWidget {
               leading: Container(
                 padding: EdgeInsets.all(10.w),
                 decoration: BoxDecoration(
-                  color: Color(0xFFFFE5EE),
+                  color: Color(0xFFFBEAE8),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   Icons.logout_rounded,
-                  color: Color(0xFFFF6B9D),
+                  color: Color(0xFFA8352F),
                   size: 24.sp,
                 ),
               ),
@@ -297,12 +297,12 @@ class AppDrawer extends StatelessWidget {
       leading: Container(
         padding: EdgeInsets.all(10.w),
         decoration: BoxDecoration(
-          color: Color(0xFFEEEDFF),
+          color: Color(0xFFEFFAF8),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(
           icon,
-          color: Color(0xFF6C63FF),
+          color: Color(0xFF0A8371),
           size: 24.sp,
         ),
       ),

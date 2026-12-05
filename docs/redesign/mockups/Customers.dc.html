@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Customers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0A8371;text-decoration:none}a:hover{color:#08705F}
+button,input{font-family:inherit;cursor:pointer}
+input:focus{outline:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F4F6F5; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #16201D; font-variant-numeric: tabular-nums">
+  <div style="padding: 52px 20px 0; display: flex; align-items: flex-end; justify-content: space-between">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 13px; font-weight: 600; color: #5E6B67">Malabar Traders</span>
+      <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.6px">Customers</h1>
+    </div>
+    <span style="padding: 6px 12px; border-radius: 999px; background: #DDF5F0; color: #08705F; font-size: 12px; font-weight: 800">487</span>
+  </div>
+
+  <div style="padding: 16px 20px 0; display: flex; gap: 10px">
+    <div style="flex-grow: 1; height: 52px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E2E8E5; display: flex; align-items: center; gap: 10px; padding: 0 14px; box-shadow: 0 1px 2px rgba(22,32,29,0.04)">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5E6B67" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input aria-label="Search customers" placeholder="Search name, area or phone" style="flex-grow: 1; border: 0; background: transparent; font-size: 14px; font-weight: 500; color: #16201D">
+    </div>
+    <button aria-label="Sort and filter" style="width: 52px; height: 52px; border: 0; border-radius: 16px; background: #08705F; display: flex; align-items: center; justify-content: center; padding: 0">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"></path><circle cx="15" cy="6" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg>
+    </button>
+  </div>
+
+  <div style="padding: 14px 20px 0; display: flex; gap: 8px; overflow: hidden">
+    <button style="height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: #0A8371; color: #FFFFFF; font-size: 13px; font-weight: 700; flex-shrink: 0">All areas</button>
+    <button style="height: 36px; padding: 0 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 13px; font-weight: 600; flex-shrink: 0">Kalavoor</button>
+    <button style="height: 36px; padding: 0 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 13px; font-weight: 600; flex-shrink: 0">Mannancherry</button>
+    <button style="height: 36px; padding: 0 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8E5; color: #3A4643; font-size: 13px; font-weight: 600; flex-shrink: 0">Cherthala</button>
+  </div>
+
+  <div style="padding: 18px 20px 0; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 20px; background: #FFFFFF; border: 1px solid #EAEFED">
+      <span style="width: 48px; height: 48px; border-radius: 16px; background: linear-gradient(150deg, #DDF5F0, #B6EAE1); color: #08705F; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">SK</span>
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <span style="font-size: 15px; font-weight: 700">Sree Krishna Stores</span>
+        <span style="font-size: 12px; font-weight: 500; color: #5E6B67">Kalavoor · 94470 12345</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+        <span style="font-size: 14px; font-weight: 800; color: #9A5A00">₹2,450</span>
+        <span style="font-size: 11px; font-weight: 600; color: #5E6B67">due</span>
+      </div>
+    </div>
+
+    <div style="padding: 14px; border-radius: 20px; background: #FFFFFF; border: 2px solid #0B9A85; box-shadow: 0 12px 28px rgba(10,131,113,0.14); display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="width: 48px; height: 48px; border-radius: 16px; background: linear-gradient(150deg, #FFF0D1, #FEDFA0); color: #9A5A00; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">AA</span>
+        <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+          <div style="display: flex; align-items: center; gap: 6px">
+            <span style="font-size: 15px; font-weight: 700">Al Ameen Traders</span>
+            <span style="font-size: 10px; font-weight: 800; letter-spacing: 0.4px; padding: 2px 6px; border-radius: 6px; background: #FFF0D1; color: #9A5A00">RETAIL</span>
+          </div>
+          <span style="font-size: 12px; font-weight: 500; color: #5E6B67">Mannancherry</span>
+        </div>
+        <span style="font-size: 12px; font-weight: 600; color: #0A8371">No dues</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <a href="Catalogue.dc.html" style="height: 46px; border-radius: 14px; background: linear-gradient(180deg, #0A8A77, #097A68); color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L21 8H6"></path><circle cx="10" cy="20.5" r="1"></circle><circle cx="17" cy="20.5" r="1"></circle></svg>
+          New order</a>
+        <a href="Catalogue.dc.html" style="height: 46px; border-radius: 14px; background: linear-gradient(180deg, #FDB943, #EE9A05); color: #16201D; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16201D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21z"></path><path d="M9 8h6M9 12h6"></path></svg>
+          New bill</a>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 20px; background: #FFFFFF; border: 1px solid #EAEFED">
+      <span style="width: 48px; height: 48px; border-radius: 16px; background: linear-gradient(150deg, #EAEFED, #D9E1DE); color: #3A4643; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">KS</span>
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <span style="font-size: 15px; font-weight: 700">Kairali Supermarket</span>
+        <span style="font-size: 12px; font-weight: 500; color: #5E6B67">Cherthala · 98950 67890</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+        <span style="font-size: 14px; font-weight: 800; color: #9A5A00">₹980</span>
+        <span style="font-size: 11px; font-weight: 600; color: #5E6B67">due</span>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 20px; background: #FFFFFF; border: 1px solid #EAEFED">
+      <span style="width: 48px; height: 48px; border-radius: 16px; background: linear-gradient(150deg, #DDF5F0, #B6EAE1); color: #08705F; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0">RM</span>
+      <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <span style="font-size: 15px; font-weight: 700">Royal Medicals</span>
+        <span style="font-size: 12px; font-weight: 500; color: #5E6B67">Kalavoor</span>
+      </div>
+      <span style="font-size: 12px; font-weight: 600; color: #0A8371">No dues</span>
+    </div>
+  </div>
+
+  <nav aria-label="Main" style="position: absolute; left: 20px; right: 20px; bottom: 20px; height: 64px; border-radius: 22px; background: #FFFFFF; border: 1px solid #EAEFED; box-shadow: 0 10px 30px rgba(22,32,29,0.10); display: flex; align-items: center; justify-content: space-around; padding: 0 12px">
+    <a href="Main.dc.html" aria-label="Home" style="position: relative; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5E6B67" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg></a>
+    <a href="Customers.dc.html" aria-label="Customers" aria-current="page" style="position: relative; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="rgba(11,174,152,0.16)" stroke="#0A8371" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"></path></svg><span style="position: absolute; bottom: 6px; left: 50%; margin-left: -2.5px; width: 5px; height: 5px; border-radius: 3px; background: #FCA309"></span></a>
+    <a href="Bills.dc.html" aria-label="History" style="position: relative; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5E6B67" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21z"></path><path d="M9 8h6M9 12h6"></path></svg></a>
+    <a href="Insights.dc.html" aria-label="Insights" style="position: relative; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5E6B67" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"></path></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

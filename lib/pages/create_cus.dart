@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:ezbiz/Consts/consts.dart';
 import 'package:ezbiz/helper/helper.dart';
+import 'package:ezbiz/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:http/http.dart' as http;
@@ -71,7 +72,7 @@ final response = await http.post(
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(data['message'] ?? 'Customer created successfully'),
-              backgroundColor: Colors.green,
+              backgroundColor: AppColors.teal700,
             ),
           );
           Navigator.pop(context, true);
@@ -84,7 +85,7 @@ final response = await http.post(
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.dangerText,
           ),
         );
       }
@@ -106,7 +107,7 @@ final response = await http.post(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Color(0xFF7C6FDC),
+              Color(0xFF08705F),
               Color(0xFF8B7FE8),
             ],
           ),
@@ -237,7 +238,7 @@ final response = await http.post(
                             child: Row(
                               children: [
                                 const Icon(Icons.category_outlined, 
-                                  color: Color(0xFF7C6FDC), size: 22),
+                                  color: Color(0xFF08705F), size: 22),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: DropdownButtonHideUnderline(
@@ -301,7 +302,7 @@ final response = await http.post(
                             child: ElevatedButton(
                               onPressed: _isLoading ? null : _createCustomer,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF7C6FDC),
+                                backgroundColor: const Color(0xFF08705F),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16),
                                 ),
@@ -368,10 +369,10 @@ final response = await http.post(
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(
-          color: Colors.grey[400],
+          color: AppColors.ink400,
           fontSize: 15,
         ),
-        prefixIcon: Icon(icon, color: const Color(0xFF7C6FDC), size: 22),
+        prefixIcon: Icon(icon, color: const Color(0xFF08705F), size: 22),
         filled: true,
         fillColor: const Color(0xFFF5F5F5),
         border: OutlineInputBorder(
@@ -384,7 +385,7 @@ final response = await http.post(
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF7C6FDC), width: 2),
+          borderSide: const BorderSide(color: Color(0xFF08705F), width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

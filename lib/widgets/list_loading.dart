@@ -11,7 +11,7 @@ class ListLoading extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.all(32),
         child: CircularProgressIndicator(
-          color: Color(0xFF6C63FF),
+          color: Color(0xFF0A8371),
           strokeWidth: 2.5,
         ),
       ),
@@ -32,7 +32,7 @@ class PageLoadingIndicator extends StatelessWidget {
           width: 22,
           height: 22,
           child: CircularProgressIndicator(
-            color: Color(0xFF6C63FF),
+            color: Color(0xFF0A8371),
             strokeWidth: 2,
           ),
         ),

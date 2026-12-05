@@ -62,7 +62,7 @@ class _UserHeaderState extends State<UserHeader> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF6C63FF), Color(0xFF8B83FF)],
+          colors: [Color(0xFF0A8371), Color(0xFF0B9A85)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(35),
@@ -70,7 +70,7 @@ class _UserHeaderState extends State<UserHeader> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Color(0xFF6C63FF).withOpacity(0.3),
+            color: Color(0xFF0A8371).withOpacity(0.3),
             blurRadius: 20,
             offset: Offset(0, 10),
           ),
@@ -168,7 +168,7 @@ class _UserHeaderState extends State<UserHeader> {
                     prefixIcon: Container(
                       padding: EdgeInsets.all(12.w),
                       child: Icon(Icons.search_rounded,
-                          color: Color(0xFF6C63FF), size: 24.sp),
+                          color: Color(0xFF0A8371), size: 24.sp),
                     ),
                     suffixIcon: widget.searchText.isNotEmpty
                         ? IconButton(

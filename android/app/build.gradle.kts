@@ -30,6 +30,19 @@ android {
         versionName = flutter.versionName
     }
 
+    // Per-ABI release APKs for reps (RELEASE.md): -Pezbiz-abi-splits makes
+    // Gradle split the APK by ABI. Unlike `flutter build apk --split-per-abi`
+    // this adds no ABI offset to versionCode, so every split keeps the same
+    // versionCode and installs over the earlier universal APK. Off by default.
+    splits {
+        abi {
+            isEnable = project.hasProperty("ezbiz-abi-splits")
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

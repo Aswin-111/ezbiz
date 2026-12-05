@@ -1,4 +1,9 @@
 // lib/pages/user_details_page.dart
+import 'package:ezbiz/DetailWidgets/item_sheet.dart';
+import 'package:ezbiz/DetailWidgets/cart_summary_card.dart';
+import 'package:ezbiz/DetailWidgets/cart_header.dart';
+import 'package:ezbiz/ui/ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -361,7 +366,10 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           // Only now is the order done; a failure above keeps the key so a
           // retry is idempotent.
           _submitter.markCompleted();
-          _showSuccessSnackBar('Order submitted successfully!');
+          // Straight to the PDF, as before the redesign; a short floating
+          // snackbar names the order (X-Order-No header, display only).
+          final ordNo = result.response!.headers['x-order-no']?.trim();
+          _showSuccessSnackBar(ordNo == null || ordNo.isEmpty ? 'Order placed' : 'Order #$ordNo placed');
           _navigateToPdfPreview(file);
         case OrderSubmitStatus.retryable:
           if (mounted) _showRetrySnackBar(result.message ?? kCantReachServer);
@@ -401,29 +409,14 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     // A retry reuses the payment already chosen (and the same client_bill_id).
     var payment = _pendingPayment;
     if (payment == null) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder:
-            (ctx) => AlertDialog(
-              title: const Text('Save bill?'),
-              content: const Text(kBillConfirmText),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Save'),
-                ),
-              ],
-            ),
-      );
-      if (ok != true || !mounted) return;
+      // The warning sits next to "Swipe to save bill" on the payment sheet
+      // (it replaced the "Save bill?" dialog); the swipe is the confirmation.
       payment = await showPaymentSheet(
         context,
         totalPaise: cartTotalPaise(_addedItems),
         oldBalancePaise: _oldBalancePaise,
+        customerName: asText(widget.userData['cust_name']),
+        confirmText: kBillConfirmText,
       );
       if (payment == null || !mounted) return;
       _pendingPayment = payment;
@@ -706,7 +699,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF4CAF50),
+        backgroundColor: const Color(0xFF0A8371),
         behavior: SnackBarBehavior.floating,
 
         // 🔥 THIS FIXES THE OVERLAP
@@ -730,7 +723,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: const Color(0xFFE57373),
+        backgroundColor: const Color(0xFFC2413A),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 100, 16, 0),
         duration: const Duration(milliseconds: 1200),
@@ -745,19 +738,19 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     return ScreenUtilInit(
       designSize: const Size(375, 812),
       // child: Scaffold(
-      //   backgroundColor: const Color(0xFFF8F9FE),
+      //   backgroundColor: const Color(0xFFF4F6F5),
       //   appBar: _buildAppBar(),
       //   body: _buildBody(),
       // ),
       child: WillPopScope(
         onWillPop: _onWillPop,
         child: Scaffold(
-          backgroundColor: const Color(0xFFF8F9FE),
+          backgroundColor: AppColors.ground,
           appBar: _buildAppBar(),
           body: Stack(
             children: [
               _buildBody(),
-              if (_isGeneratingBill) _buildGeneratingBillLoader(),
+              if (_isGeneratingBill) _buildGeneratingBillLoader(bill: widget.billMode),
             ],
           ),
         ),
@@ -766,55 +759,18 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   }
 
   PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      elevation: 0,
-      backgroundColor: Colors.white,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios, color: Colors.black),
-        // onPressed: () => Navigator.pop(context),
-        onPressed: () async {
-          final canPop = await _onWillPop();
-          if (canPop && mounted) Navigator.pop(context);
-        },
-      ),
-      title: Text(
-        widget.billMode
-            ? 'New Bill · ${asText(widget.userData['cust_name'], fallback: 'Customer')}'
-            : asText(widget.userData['cust_name'], fallback: 'Customer Details'),
-        style: const TextStyle(
-          color: Colors.black,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      actions: [
-        if (_addedItems.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF6C63FF),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '${_addedItems.length} items',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+    return CartHeader(
+      overline: widget.billMode ? 'NEW BILL' : 'NEW ORDER',
+      title: asText(widget.userData['cust_name'], fallback: 'Customer'),
+      custType: widget.custType,
+      onBack: () async {
+        final canPop = await _onWillPop();
+        if (canPop && mounted) Navigator.pop(context);
+      },
     );
   }
+
+  double get _cartUnits => _addedItems.fold<double>(0, (a, i) => a + asDouble(i['qty']));
 
   Widget _buildBody() {
     // CustomerInfoCard and ItemSearchBar are always in the tree so the
@@ -852,14 +808,33 @@ class _UserDetailsPageState extends State<UserDetailsPage>
             _fetchPage(page: 1);
           },
         ),
+        if (!typing)
+          CartViewChips(
+            showingCatalogue: _showShopDetails,
+            cartLines: _addedItems.length,
+            onCatalogue: () => setState(() => _showShopDetails = true),
+            onCart: () => setState(() => _showShopDetails = false),
+          ),
         SizedBox(height: typing ? 6 : 12),
         Expanded(
           child: _showShopDetails ? _buildShopDetailsView() : _buildCartView(),
         ),
+        // Catalogue: the floating cart bar leads to the review (hidden while typing).
+        if (_showShopDetails && _addedItems.isNotEmpty && !keyboardOpen)
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + MediaQuery.paddingOf(context).bottom),
+            child: CartBar(
+              actionKey: const Key('cart-review'),
+              lines: _addedItems.length,
+              units: _cartUnits,
+              total: _calculateTotal(),
+              onAction: () => setState(() => _showShopDetails = false),
+            ),
+          ),
         if (!_showShopDetails && _addedItems.isNotEmpty)
           CheckoutBar(
             total: _calculateTotal(),
-            title: widget.billMode ? 'Save Bill' : 'Generate Bill',
+            title: widget.billMode ? 'Continue to payment' : 'Place order',
             onPressed:
                 _isGeneratingBill
                     ? null
@@ -869,50 +844,30 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     );
   }
 
-  Widget _buildShopDetailsView() {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Available Items',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey[800],
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => setState(() => _showShopDetails = false),
-              ),
-            ],
-          ),
-        ),
-        Expanded(child: _buildItemList()),
-      ],
-    );
-  }
+  Widget _buildShopDetailsView() => _buildItemList();
 
   Widget _buildItemList() {
     // Show spinner in the list area only — search bar stays mounted above.
-    if (_isFetchingItems) return const ListLoading();
+    // Loading a page of the catalogue: a small syncing banner over the skeleton.
+    if (_isFetchingItems) {
+      // Too little room (keyboard open, large text): the skeleton alone.
+      return LayoutBuilder(
+        builder: (context, box) => box.maxHeight < 160
+            ? const ListLoading()
+            : const Column(children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(AppSpace.gutter, 0, AppSpace.gutter, 8),
+                  child: InfoBanner(key: Key('catalogue-syncing'), text: 'Loading the catalogue…', spinner: true),
+                ),
+                Expanded(child: ListLoading()),
+              ]),
+      );
+    }
 
     if (_filteredDetails.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.search_off, size: 64, color: Colors.grey[300]),
-            const SizedBox(height: 16),
-            Text(
-              'No items found',
-              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-            ),
-          ],
+      return const Center(
+        child: SingleChildScrollView(
+          child: EmptyState(image: AppArt.noResults, icon: PhosphorIconsRegular.magnifyingGlass, title: 'No items found', body: 'Try another name or code.', imageSize: 120),
         ),
       );
     }
@@ -922,7 +877,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
       itemCount: itemCount,
       itemBuilder: (context, index) {
         if (index == _filteredDetails.length) {
@@ -941,6 +896,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           wholesale: wholesaleRate(item),
           stock: stock,
           uom: uom,
+          inCart: _isItemAlreadyAdded(item),
           onAdd: () {
             if (_isItemAlreadyAdded(item)) {
               _showSuccessSnackBar(
@@ -960,65 +916,53 @@ class _UserDetailsPageState extends State<UserDetailsPage>
     if (_addedItems.isEmpty) {
       // Scrolls when the space left is shorter than the message (keyboard
       // open, small screens, large text) instead of overflowing.
-      return Center(
+      return const Center(
         child: SingleChildScrollView(
-          child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.shopping_cart_outlined,
-              size: 80,
-              color: Colors.grey[300],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Your cart is empty',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey[600],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Tap the search bar to add items',
-              style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-            ),
-          ],
+          child: EmptyState(
+            image: AppArt.emptyCart,
+            icon: PhosphorIconsRegular.shoppingCartSimple,
+            title: 'Your cart is empty',
+            body: 'Tap the search bar to add items',
+            imageSize: 120,
           ),
         ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(
-            'Your Cart',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey[800],
-            ),
-          ),
-        ),
+    final units = _cartUnits;
+    // The count row scrolls with the lines, so nothing overflows when the
+    // keyboard or large text leaves little height.
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 6),
+      child: Row(children: [
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _addedItems.length,
-            itemBuilder: (context, index) {
-              final item = _addedItems[index];
-              return CartItemCard(
-                item: item,
-                onEdit: () => _showItemDialog(item),
-                onDelete: () => _confirmDeleteItem(item),
-              );
-            },
+          child: Text(
+            '${_addedItems.length} ${_addedItems.length == 1 ? 'item' : 'items'} · ${formatQty(units)} ${units == 1 ? 'unit' : 'units'}',
+            key: const Key('cart-count'),
+            style: AppType.num(AppType.title),
           ),
         ),
-      ],
+        TextButton.icon(
+          key: const Key('cart-add-items'),
+          onPressed: () => setState(() => _showShopDetails = true),
+          icon: const Icon(PhosphorIconsBold.plus, size: 16),
+          label: const Text('Add items'),
+        ),
+      ]),
+    );
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+      itemCount: _addedItems.length + 2,
+      itemBuilder: (context, index) {
+        if (index == 0) return header;
+        if (index == _addedItems.length + 1) return CartSummaryCard(lines: _addedItems);
+        final item = _addedItems[index - 1];
+        return CartItemCard(
+          item: item,
+          onEdit: () => _showItemDialog(item),
+          onDelete: () => _confirmDeleteItem(item),
+        );
+      },
     );
   }
 
@@ -1026,308 +970,43 @@ class _UserDetailsPageState extends State<UserDetailsPage>
 
   void _showItemDialog(Map<String, dynamic> item) {
     final controllers = _createControllers(item);
+    final inCart = _isItemAlreadyAdded(item);
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder:
-          (dialogContext) => Dialog(
-            backgroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 40,
-            ),
-            child: StatefulBuilder(
-              builder:
-                  (context, setDialogState) => Container(
-                    width: double.infinity,
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(context).size.height * 0.75,
-                      maxWidth: 500,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Header
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 5,
-                          ),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF8F9FE),
-                            borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(20),
-                              topRight: Radius.circular(20),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  item['item_name'] ?? "Edit Item",
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black87,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              IconButton(
-                                icon: Icon(
-                                  Icons.close,
-                                  color: Colors.grey[600],
-                                  size: 24,
-                                ),
-                                padding: const EdgeInsets.all(5),
-                                constraints: const BoxConstraints(),
-                                onPressed: () => Navigator.pop(dialogContext),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Content
-                        Flexible(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(20),
-                            child: Form(
-                              key: _formKey,
-                              child: Column(
-                                children: [
-                                  // Stock + MRP (2 in row)
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Stock',
-                                          controllers['stock']!,
-                                          enabled: false,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'MRP',
-                                          controllers['mrp']!,
-                                          enabled: false,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      // Read-only wholesale rate (item_price2); never used for money.
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Wholesale',
-                                          controllers['wholesale']!,
-                                          enabled: false,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  // Tax + Discount + Quantity (3 in row)
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Tax',
-                                          controllers['tax']!,
-                                          onChanged: (_) {
-                                            _recalculateFromRate(controllers);
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Discount',
-                                          controllers['discount']!,
-                                          onChanged: (_) {
-                                            _recalculateSubtotal(controllers);
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Quantity',
-                                          controllers['qty']!,
-                                          autofocus: true,
-                                          onChanged: (_) {
-                                            _recalculateSubtotal(controllers);
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  // Rate + Net Rate + Free (3 in row)
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Rate',
-                                          controllers['rate']!,
-                                          onChanged: (_) {
-                                            _recalculateFromRate(controllers);
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Net Rate',
-                                          controllers['netrate']!,
-                                          onChanged: (_) {
-                                            _recalculateFromNetRate(
-                                              controllers,
-                                            );
-                                            setDialogState(() {});
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _buildDialogField(
-                                          'Free',
-                                          controllers['free']!,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 14),
-
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        flex: 2,
-                                        child: _buildDialogField(
-                                          'Offer Remark',
-                                          controllers['offer']!,
-                                          maxLines: 1,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        flex: 1,
-                                        child: _buildDialogField(
-                                          'Subtotal',
-                                          controllers['subtotal']!,
-                                          enabled: false,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        // Actions
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            border: Border(
-                              top: BorderSide(
-                                color: Colors.grey[200]!,
-                                width: 1,
-                              ),
-                            ),
-                            borderRadius: const BorderRadius.only(
-                              bottomLeft: Radius.circular(20),
-                              bottomRight: Radius.circular(20),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: TextButton(
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    backgroundColor: Colors.grey[100],
-                                  ),
-                                  onPressed: () => Navigator.pop(dialogContext),
-                                  child: Text(
-                                    'Cancel',
-                                    style: TextStyle(
-                                      color: Colors.grey[700],
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF6C63FF),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    elevation: 0,
-                                  ),
-                                  onPressed: () {
-                                    if (_formKey.currentState!.validate()) {
-                                      final updatedItem = _collectUpdatedItem(
-                                        item,
-                                        controllers,
-                                      );
-                                      // _addItemToOrder(
-                                      //     item, updatedItem);
-                                      // Navigator.pop(dialogContext);
-                                      // _showSuccessSnackBar(
-                                      //     'Item added to cart!');
-                                      _addItemToOrder(item, updatedItem);
-                                      setState(
-                                        () => _showShopDetails = false,
-                                      ); // ✅ go to cart after add
-                                      Navigator.pop(dialogContext);
-                                      _showSuccessSnackBar(
-                                        'Item added to cart!',
-                                      );
-                                    }
-                                  },
-                                  child: const Text(
-                                    'Add',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-            ),
-          ),
+    showItemSheet(
+      context,
+      builder: (dialogContext) => ItemSheet(
+        item: item,
+        controllers: controllers,
+        formKey: _formKey,
+        field: _buildDialogField,
+        inCart: inCart,
+        onRateInputs: () => _recalculateFromRate(controllers),
+        onQtyInputs: () => _recalculateSubtotal(controllers),
+        onNetRate: () => _recalculateFromNetRate(controllers),
+        onCancel: () => Navigator.pop(dialogContext),
+        onDelete: inCart
+            ? () {
+                Navigator.pop(dialogContext);
+                _confirmDeleteItem(item);
+              }
+            : null,
+        onSave: () {
+          if (_formKey.currentState!.validate()) {
+            final updatedItem = _collectUpdatedItem(
+              item,
+              controllers,
+            );
+            _addItemToOrder(item, updatedItem);
+            setState(
+              () => _showShopDetails = false,
+            ); // ✅ go to cart after add
+            Navigator.pop(dialogContext);
+            _showSuccessSnackBar(
+              'Item added to cart!',
+            );
+          }
+        },
+      ),
     );
   }
 
@@ -1395,7 +1074,7 @@ class _UserDetailsPageState extends State<UserDetailsPage>
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(
-                          0xFF6C63FF,
+                          0xFF0A8371,
                         ), // match app theme
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1447,38 +1126,17 @@ class _UserDetailsPageState extends State<UserDetailsPage>
           isNumericField
               ? [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))]
               : null,
-      style: TextStyle(
+      style: AppType.num(AppType.title.copyWith(
         fontSize: 15,
-        color: enabled ? Colors.black87 : Colors.grey[600],
-        fontWeight: FontWeight.w500,
-      ),
+        fontWeight: FontWeight.w600,
+        color: enabled ? AppColors.ink900 : AppColors.ink500,
+      )),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(
-          fontSize: 14,
-          color: Colors.grey[600],
-          fontWeight: FontWeight.w500,
-        ),
         filled: true,
-        fillColor: enabled ? Colors.grey[50] : Colors.grey[200],
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF6C63FF), width: 2),
-        ),
-        disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
+        fillColor: enabled ? AppColors.surfaceAlt : AppColors.ground,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
+          horizontal: 12,
           vertical: 14,
         ),
       ),
@@ -1538,37 +1196,19 @@ class _UserDetailsPageState extends State<UserDetailsPage>
   }
 }
 
-Widget _buildGeneratingBillLoader() {
+/// Shown while an order or bill is being sent (UI text only).
+Widget _buildGeneratingBillLoader({bool bill = false}) {
   return Container(
-    color: Colors.white.withOpacity(0.95),
+    color: AppColors.ground.withValues(alpha: 0.95),
     child: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
           const SizedBox(height: 20),
-
-          const CircularProgressIndicator(
-            color: Color(0xFF6C63FF),
-            strokeWidth: 3,
-          ),
-
-          const SizedBox(height: 24),
-
-          const Text(
-            "Generating Bill...",
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF6C63FF),
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          Text(
-            "Please wait while we prepare your invoice",
-            style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-          ),
+          Text(bill ? 'Saving bill…' : 'Placing order…', key: const Key('sending-overlay'), style: AppType.h3),
+          const SizedBox(height: 6),
+          Text(bill ? 'One moment while the bill is saved' : 'One moment while the order is sent', style: AppType.meta),
         ],
       ),
     ),
